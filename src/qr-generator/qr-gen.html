@@ -2,30 +2,27 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>QR code – Vision Wire</title>
+    <meta name="theme-color" content="#f4f6fc">
     <script src="../js/theme.js"></script>
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-    <header class="site"><a class="brand" href="../index.html"><i class="mark" aria-hidden="true"></i>Vision Wire</a></header>
+    <header class="site"><span class="lead-in"><a class="back" href="../index.html" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><a class="brand" href="../index.html"><i class="mark" aria-hidden="true"></i>Vision Wire</a></span></header>
     <main class="narrow">
-    <h1>Make a QR code</h1>
-    <label for="url">Link or text</label>
-    <input
-        type="text"
-        name="url"
-        id="url"
-        placeholder="https://"
-    >
-
-    <div id="qrcode" aria-label="Generated QR code preview"></div>
-    <div class="row">
-    <button type="button" id="generateQR">Make QR code</button>
-    <button type="button" id="saveQR" class="secondary">Save picture</button>
-    <button type="button" id="regenerateQR" class="secondary">Make again</button>
-    </div>
+        <h1>Make a QR code</h1>
+        <form id="qrForm">
+            <label for="url">Link or text</label>
+            <input type="text" name="url" id="url" placeholder="https://" autocomplete="off" autocapitalize="off">
+            <p id="qrError" class="error" role="alert"></p>
+            <button type="submit" id="generateQR" class="big">Make QR code</button>
+        </form>
+        <div id="qrResult" hidden>
+            <div id="qrcode" role="img" aria-label="Your QR code"></div>
+            <button type="button" id="saveQR" class="secondary">Save picture</button>
+        </div>
     </main>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>

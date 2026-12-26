@@ -28,3 +28,24 @@ export function cameraScale(camW, camH, w, h, fill = 0.88) {
 
 /** Best case bytes per second. */
 export const topRate = (grid, mod = 1, fps = FPS) => Math.max(0, dataTiles(grid.tx, grid.ty)) * MODS[mod].planes * PAYLOAD * fps;
+
+/* ---------- what the receiver suggests ---------- */
+// Measured cell noise follows  FLOOR + blur / p^5,  p = camera pixels per cell
+// (fitted over simulated cameras from sharp to very soft). `blur` is what differs between cameras.
+const FLOOR = 0.014, LIMIT = 0.14;
+export const TYPICAL_BLUR = 20;
+export const blurFrom = (noise, p) => (p < 7 ? Math.max(12.5, Math.min(250, (noise - FLOOR) * p ** 5)) : TYPICAL_BLUR);
+/** Smallest cell, in camera pixels, that such a camera reads reliably. */
+export const minCell = (blur) => (blur / (LIMIT - FLOOR)) ** 0.2;
+
+/** Fastest level whose cells are still large enough. scale: camera pixels per screen pixel. */
+export function suggestLevel(levels, scale, blur = TYPICAL_BLUR) {
+  return levels.filter((l) => l.cellPx * scale >= minCell(blur)).pop() ?? levels[0];
+}
+/** The level a received grid belongs to (custom settings may lie between two). */
+export function levelOf(levels, tx, ty) {
+  const d = (l) => Math.abs(Math.log((l.tx * l.ty) / (tx * ty)));
+  return levels.reduce((a, b) => (d(b) < d(a) ? b : a));
+}
+/** Coarse grid for the still setup code: easy to read, yet fine enough to judge the camera. */
+export const setupGrid = (w, h) => { const l = speedLevels(w, h); return l.find((g) => g.tx * g.ty >= 12) ?? l[0]; };

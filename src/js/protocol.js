@@ -15,6 +15,7 @@ export const MODS = [
   { name: 'Colour', planes: 3 },
 ];
 export const META_BASE = 0xffff00;      // packet ids from here on describe the file
+export const SETUP_ID = META_BASE + 1;  // same description, shown in the still setup code
 
 /* ---------- tile layout ---------- */
 const cellsFree = [];
@@ -87,19 +88,20 @@ export function encodeCodeword(info) {
   return innerCode().encodeWords(w);
 }
 
-export function buildMeta({ size, rawSize, crc, gzip, name, type }) {
+export function buildMeta({ size, rawSize, crc, gzip, name, type, w = 0, h = 0 }) {
   const b = new Uint8Array(PAYLOAD), d = new DataView(b.buffer);
   d.setUint32(0, size); d.setUint32(4, rawSize); d.setUint32(8, crc); b[12] = gzip ? 1 : 0;
+  d.setUint16(13, w); d.setUint16(15, h); // sender's screen, so that the receiver can suggest a Speed
   const enc = new TextEncoder(), cut = (s, n) => { let e = enc.encode(s); while (e.length > n) { s = [...s].slice(0, -1).join(''); e = enc.encode(s); } return e; };
   const t = cut(type || '', 40);
   const dot = name.lastIndexOf('.'), ext = dot > 0 && name.length - dot < 10 ? name.slice(dot) : '';
-  const en = enc.encode(ext), n = cut(name.slice(0, name.length - ext.length), PAYLOAD - 15 - t.length - en.length);
-  b[13] = t.length; b[14] = n.length + en.length;
-  b.set(t, 15); b.set(n, 15 + t.length); b.set(en, 15 + t.length + n.length);
+  const en = enc.encode(ext), n = cut(name.slice(0, name.length - ext.length), PAYLOAD - 19 - t.length - en.length);
+  b[17] = t.length; b[18] = n.length + en.length;
+  b.set(t, 19); b.set(n, 19 + t.length); b.set(en, 19 + t.length + n.length);
   return b;
 }
 export function parseMeta(b) {
   const d = new DataView(b.buffer, b.byteOffset), dec = new TextDecoder();
-  return { size: d.getUint32(0), rawSize: d.getUint32(4), crc: d.getUint32(8), gzip: b[12] === 1,
-    type: dec.decode(b.subarray(15, 15 + b[13])), name: dec.decode(b.subarray(15 + b[13], 15 + b[13] + b[14])) };
+  return { size: d.getUint32(0), rawSize: d.getUint32(4), crc: d.getUint32(8), gzip: b[12] === 1, w: d.getUint16(13), h: d.getUint16(15),
+    type: dec.decode(b.subarray(19, 19 + b[17])), name: dec.decode(b.subarray(19 + b[17], 19 + b[17] + b[18])) };
 }

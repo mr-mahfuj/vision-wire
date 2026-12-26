@@ -1,6 +1,6 @@
 // Turns file bytes into frames: Uint8 RGBA images with one pixel per cell.
 import { FountainEncoder } from './fec.js';
-import { T, MARK, MARK0, N_CODE, DATA_CELLS, PILOT_CELLS, META_BASE, MODS, HEADER_POS, FINDER,
+import { T, MARK, MARK0, N_CODE, DATA_CELLS, PILOT_CELLS, META_BASE, SETUP_ID, MODS, HEADER_POS, FINDER,
   knownCells, headerBits, cornerToGrid, isCorner, dataTiles, buildInfo, encodeCodeword, SCRAMBLE_WORDS } from './protocol.js';
 
 /** MASK[(i % 3) * 3 + p]: colour channel that carries bit i of codeword p. */
@@ -27,9 +27,12 @@ export function gridFor(width, height, cellPx) {
 
 export class FrameEncoder {
   constructor(bytes, meta, session) {
-    this.fountain = new FountainEncoder(bytes); this.meta = meta; this.session = session;
-    this.nextId = 0; this.frame = 0; this.metaCw = encodeCodeword(buildInfo(META_BASE, session, meta));
-    this.statics = new Map();
+    this.fountain = new FountainEncoder(bytes); this.session = session;
+    this.nextId = 0; this.frame = 0; this.statics = new Map(); this.describe(meta);
+  }
+  describe(meta) {
+    const { session } = this; this.metaCw = encodeCodeword(buildInfo(META_BASE, session, meta));
+    this.setupCw = encodeCodeword(buildInfo(SETUP_ID, session, meta));
   }
   /** Everything that never changes: finders, headers, markers, pilots. */
   template(tx, ty, mod) {
@@ -60,8 +63,8 @@ export class FrameEncoder {
     this.statics.set(key, px);
     return px;
   }
-  /** Next frame; each call consumes fresh fountain packets. */
-  next(tx, ty, mod) {
+  /** Next frame; each call consumes fresh fountain packets. A setup frame only describes the file. */
+  next(tx, ty, mod, setup = false) {
     const cols = tx * T, px = new Int32Array(this.template(tx, ty, mod).slice().buffer), planes = MODS[mod].planes;
     const total = dataTiles(tx, ty) * planes, metaSlot = (this.frame * 7) % total;
     const pos = Int32Array.from(DATA_CELLS, (c) => ((c / T) | 0) * cols + (c % T));
@@ -70,13 +73,14 @@ export class FrameEncoder {
     for (let y = 0; y < ty; y++) for (let x = 0; x < tx; x++) {
       if (isCorner(x, y, tx, ty)) continue;
       for (let p = 0; p < planes; p++, slot++) {
+        if (setup) { cw[p] = this.setupCw; continue; }
         if (slot === metaSlot) { cw[p] = this.metaCw; continue; }
         const id = this.nextId; this.nextId = (this.nextId + 1) % META_BASE;
         cw[p] = encodeCodeword(buildInfo(id, this.session, this.fountain.packet(id)));
       }
       paint(px, y * T * cols + x * T, pos, cw, planes);
     }
-    this.frame++;
+    if (!setup) this.frame++;
     return { px: new Uint8ClampedArray(px.buffer), cols, rows: ty * T };
   }
 }

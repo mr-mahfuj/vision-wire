@@ -1,5 +1,6 @@
 // Draws frames on the sender's screen: whole device pixels only, evenly paced.
 import { gridFor } from './encoder.js';
+import { setupGrid } from './settings.js';
 
 export class Renderer {
   constructor(canvas, worker) {
@@ -16,16 +17,23 @@ export class Renderer {
       this.onresize?.();
     }).observe(canvas);
   }
-  /** setting: { cellPx, mod }. The grid follows from the space there is. */
+  /** setting: { cellPx, mod }, or { setup: true } for the still setup code. The grid follows from the space there is. */
   set(setting) {
-    this.setting = setting; if (!this.w) return;
-    let { cellPx } = setting, g = gridFor(this.w, this.h, cellPx);
-    while ((g.tx < 2 || g.ty < 2 || g.tx * g.ty < 8) && cellPx > 1) g = gridFor(this.w, this.h, --cellPx);
-    const level = { ...g, mod: setting.mod };
-    if (this.level && ['tx', 'ty', 'cellPx', 'mod'].every((k) => this.level[k] === level[k])) { this.dirty = true; return; }
-    this.level = level; this.tag++; this.queue = []; this.asked = 0; this.dirty = true; this.fill();
+    this.setting = setting; if (!this.w || !this.h) return;
+    let level;
+    if (setting.setup) level = { ...(setupGrid(this.w, this.h) ?? { tx: 3, ty: 3, cellPx: Math.max(1, Math.floor(Math.min(this.w, this.h) / 120)) }), mod: 1, setup: true };
+    else {
+      let { cellPx } = setting, g = gridFor(this.w, this.h, cellPx);
+      while ((g.tx < 2 || g.ty < 2 || g.tx * g.ty < 8) && cellPx > 1) g = gridFor(this.w, this.h, --cellPx);
+      level = { ...g, mod: setting.mod, setup: false };
+    }
+    if (this.level && ['tx', 'ty', 'cellPx', 'mod', 'setup'].every((k) => this.level[k] === level[k])) { if (level.setup && this.still) this.show(this.still); this.dirty = true; return; }
+    this.level = level; this.still = null; this.tag++; this.queue = []; this.asked = 0; this.dirty = true; this.fill();
   }
-  fill() { while (this.queue.length + this.asked < 5) { this.asked++; this.worker.postMessage({ tx: this.level.tx, ty: this.level.ty, mod: this.level.mod, tag: this.tag }); } }
+  fill() {
+    const { tx, ty, mod, setup } = this.level, want = setup ? (this.still ? 0 : 1) : 5;
+    while (this.queue.length + this.asked < want) { this.asked++; this.worker.postMessage({ tx, ty, mod, setup, tag: this.tag }); }
+  }
   start() {
     if (this.running) return; this.running = true; let last = 0, prev = 0, refresh = 16.7;
     const tick = (t) => {
@@ -37,7 +45,8 @@ export class Renderer {
       const hold = this.shown % 8 === 0 && this.fps < 60 ? refresh : 0;
       if (t - last < 1000 / this.fps + hold - refresh / 2 || !this.level) return;
       const f = this.queue.shift(); if (!f) return;
-      last = t; this.show(f); this.fill();
+      last = t; if (this.level.setup) this.still = f;
+      this.show(f); this.fill();
     };
     requestAnimationFrame(tick);
   }
@@ -45,7 +54,7 @@ export class Renderer {
   show(f) {
     const { canvas, ctx, small, sctx, w, h } = this, c = this.level.cellPx;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; this.dirty = true; }
-    if (this.dirty) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); this.dirty = false; }
+    if (this.dirty || this.level.setup) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); this.dirty = false; }
     if (small.width !== f.cols || small.height !== f.rows) { small.width = f.cols; small.height = f.rows; }
     sctx.putImageData(new ImageData(f.px, f.cols, f.rows), 0, 0);
     ctx.imageSmoothingEnabled = false;

@@ -2,7 +2,7 @@ import { GlSampler, openCamera, eachFrame } from './camera.js';
 import { Locator, cellPass, project } from './locator.js';
 import { PAYLOAD } from './fec.js';
 import { speedLevels, suggestLevel, levelOf, cameraScale, blurFrom, minCell, topRate } from './settings.js';
-import { formatBytes, formatTime } from './utils.js';
+import { formatBytes, formatTime, speedStats } from './utils.js';
 
 const $ = (id) => document.getElementById(id), video = $('video'), overlay = $('overlay');
 const NW = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
@@ -10,7 +10,7 @@ const spawn = (job) => { const w = new Worker(new URL('./worker.js', import.meta
 let cam = null, stopFrames = null, sampler, locator, workers = [], assembler, devices = [], devIndex = -1, wake;
 let S = null; // statistics of the running transfer
 const freshStats = () => ({ t0: 0, rate: 0, recent: [], seen: 0, used: 0, good: 0, total: 0, ms: 0, locMs: 0, model: null, state: 'searching', info: {}, key: '', progress: 0, meta: null, lastLock: 0,
-  phase: 'find', setupFrames: 0, blurs: [], blur: undefined, levels: [], pick: null, noise: 0, cell: 0, advice: '', adviceAt: 0, runFrames: 0, tooFast: 99 });
+  phase: 'find', setupFrames: 0, blurs: [], blur: undefined, levels: [], pick: null, noise: 0, cell: 0, advice: '', adviceAt: 0, runFrames: 0, tooFast: 99, log: [], last: null });
 
 /** Called on page load already, so that the first camera frames do not wait for compilation. */
 function startWorkers() {
@@ -63,6 +63,7 @@ function onDecoded({ packets, stats, t, tx, ty, mod, live }) {
   const s = S; s.ms += (stats.ms - s.ms) * 0.1; s.total = stats.total; s.grid = `${tx}×${ty}, ${mod ? '8 colours' : 'black and white'}`;
   if (stats.good < 0.4 * stats.total) locator.recheck();
   if (packets.length) {
+    if (live) s.last = { tx, ty, mod };
     if (live && s.phase !== 'run') { s.t0 ||= t; s.phase = 'run'; s.runFrames = 0; s.good = stats.good; s.noise = stats.noise; s.advice = ''; } else if (!live && s.phase !== 'setup') { s.phase = 'setup'; s.setupFrames = 0; s.blurs = []; s.pick = null; }
     assembler.postMessage({ packets }, [packets.buffer]);
   }
@@ -97,8 +98,9 @@ function adviseWhileRunning(tx, ty) {
 function onAssembled(d) {
   if (!S) return;
   if (d.done) { finish(d.done); return; }
+  if (d.fresh) S.log.push([performance.now(), d.fresh * PAYLOAD]);
   if (d.saving) { S.t1 = performance.now(); S.progress = 1; S.saving = true; S.painted = 0; return; } // large files take a moment to check and unpack
-  if (d.error) { S.saving = false; S.progress = 0; S.t0 = 0; S.note = d.error; S.noteAt = performance.now(); return; }
+  if (d.error) { S.saving = false; S.progress = 0; S.t0 = 0; S.log = []; S.note = d.error; S.noteAt = performance.now(); return; }
   const now = performance.now(); S.recent.push([now, d.fresh]); while (S.recent.length && now - S.recent[0][0] > 2000) S.recent.shift();
   S.progress = d.progress; if (d.meta) S.meta = d.meta;
 }
@@ -149,10 +151,23 @@ function drawCorners() {
 }
 
 let url, got;
+/** What the finished transfer looked like: a bar per moment and the figures. */
+function report(s, secs, end, size, wire) {
+  const { windows, max, min, paused } = speedStats(s.log, end - secs * 1000, end), rate = (v) => `${formatBytes(v)}/s`, several = windows.length > 2;
+  const time = secs < 60 ? `${secs.toFixed(1)} s` : `${Math.floor(secs / 60)} min ${Math.round(secs % 60)} s`, rows = [['Time', time], ['Average speed', rate(wire / secs)]];
+  if (several) rows.push(['Fastest', rate(max)], ['Slowest', rate(min)]);
+  if (paused >= 1) rows.push(['Paused', `${paused.toFixed(0)} s`]);
+  if (s.last && s.meta?.w) { const levels = speedLevels(s.meta.w, s.meta.h), l = levels.find((v) => v.tx === s.last.tx && v.ty === s.last.ty); rows.push(['Speed setting', l && s.last.mod ? String(l.speed) : 'Custom']); }
+  rows.push(['Pictures read', `${Math.round((100 * s.used) / Math.max(1, s.seen))}%`]);
+  if (wire < size) rows.push(['Sent as', `${formatBytes(wire)}, packed`]);
+  $('stats').replaceChildren(...rows.map(([k, v]) => { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; d.append(a, b); return d; }));
+  const n = Math.min(40, windows.length), bars = Array.from({ length: n }, (_, i) => { const part = windows.slice(Math.floor((i * windows.length) / n), Math.floor(((i + 1) * windows.length) / n)); return part.reduce((a, b) => a + b, 0) / part.length; }), top = Math.max(...bars, 1);
+  $('bars').hidden = !several; $('bars').replaceChildren(...bars.map((v) => { const b = document.createElement('i'); b.style.height = `${Math.max(3, (100 * v) / top)}%`; return b; }));
+}
 function finish({ bytes, name, type, wire }) {
-  const secs = Math.max(0.05, ((S.t1 || performance.now()) - (S.t0 || performance.now())) / 1000); stopCamera(); navigator.vibrate?.(120);
+  const end = S.t1 || performance.now(), secs = Math.max(0.05, (end - (S.t0 || end)) / 1000); stopCamera(); navigator.vibrate?.(120);
   const blob = new Blob([bytes], { type: type || 'application/octet-stream' }); URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
-  show('result'); $('rname').textContent = name; $('rinfo').textContent = `${formatBytes(bytes.length)} in ${secs.toFixed(1)} seconds (${formatBytes(wire / secs)}/s). Every byte checked.`;
+  show('result'); $('rname').textContent = name; $('rinfo').textContent = `${formatBytes(bytes.length)}, every byte checked`; report(S, secs, end, bytes.length, wire);
   $('save').href = url; $('save').download = name; $('save').lastElementChild.textContent = 'Save file';
   got = new File([blob], name, { type: blob.type }); $('share').hidden = !(matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [got] }));
   if ($('settings').open) $('settings').close();

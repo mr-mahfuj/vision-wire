@@ -74,7 +74,7 @@ const jobs = {
       if (session < 0) return;
       const name = meta && { name: meta.name, size: meta.rawSize, wire: meta.size, w: meta.w, h: meta.h };
       if (!fd?.complete) { postMessage({ session, meta: name, fresh, progress: fd ? fd.progress : 0, waiting: early.size }); return; }
-      postMessage({ saving: true }); let bytes = fd.result(); const m = meta; finished = session; reset(-1);
+      postMessage({ saving: true, fresh }); let bytes = fd.result(); const m = meta; finished = session; reset(-1);
       if (crc32(bytes) !== m.crc) { finished = -1; postMessage({ error: 'The file arrived damaged. Starting over.' }); return; }
       if (m.gzip) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
       else bytes = bytes.slice();

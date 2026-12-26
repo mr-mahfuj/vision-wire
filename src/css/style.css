@@ -145,6 +145,9 @@ details p { color: var(--soft); font-size: .95rem; } details label { display: fl
 #result { display: grid; gap: 1.5rem; } .got { display: grid; gap: .8rem; justify-items: start; } #result h1 { font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2.2rem); } #rinfo { color: var(--soft); }
 .actions { display: flex; flex-wrap: wrap; gap: .7rem; } .actions > * { flex: 1 1 auto; } .actions .big { flex-basis: 100%; }
 .tick { width: 84px; } .tick rect { fill: #1fc98b; transform-origin: center; animation: land .5s var(--pop) both; } .tick path { fill: none; stroke: #0b2b20; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 44; animation: tick .35s .3s ease-out both; } @keyframes tick { from { stroke-dashoffset: 44; } to { stroke-dashoffset: 0; } }
+.report { width: 100%; display: grid; gap: .9rem; } #bars { display: flex; align-items: flex-end; gap: 2px; height: 72px; } #bars i { flex: 1; background: var(--act); border-radius: 3px 3px 0 0; }
+#stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .9rem 1.25rem; margin: 0; } #stats dt { color: var(--soft); font-size: .95rem; } #stats dd { margin: 0; font-size: 1.25rem; line-height: 1.25; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tick { width: 60px !important; }
 #rimg { max-width: 100%; max-height: 40dvh; border-radius: 16px; } #rtext { width: 100%; font: inherit; white-space: pre-wrap; max-height: 38dvh; overflow: auto; margin: 0; padding: 1rem; border-radius: 16px; background: var(--surface); border: 2px solid var(--line); }
 /* Phones held upright: the main button sits where the thumb is */
 @media (max-width: 600px) and (orientation: portrait) {

@@ -62,6 +62,13 @@ export function solve(A, B, n, m) {
   }
   return true;
 }
+/** Speeds during a transfer. log: [[time in ms, bytes]], from start to end in ms. Windows without data count as paused, not as slow. */
+export function speedStats(log, start, end) {
+  const ms = Math.max(1, end - start), n = Math.max(1, Math.min(600, Math.floor(ms / (ms < 4000 ? 400 : 1000)))), size = ms / n, sums = new Array(n).fill(0);
+  for (const [t, bytes] of log) sums[Math.max(0, Math.min(n - 1, Math.floor((t - start) / size)))] += bytes;
+  const windows = sums.map((b) => (b * 1000) / size), busy = windows.slice(n > 3 ? 1 : 0).filter((v) => v > 0); // the first window contains the start-up
+  return { windows, max: Math.max(...windows), min: busy.length ? Math.min(...busy) : 0, paused: n > 3 ? (windows.filter((v) => !v).length * size) / 1000 : 0 };
+}
 export function formatTime(s) {
   if (s < 1.5) return 'a second';
   if (s < 90) return `${Math.round(s)} seconds`;

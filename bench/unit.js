@@ -1,7 +1,7 @@
 // Codec self-tests without any camera: fountain overhead, LDPC, packet format.
 import assert from 'node:assert';
 import { FountainEncoder, FountainDecoder, PAYLOAD, innerCode } from '../src/js/fec.js';
-import { rng, crc32 } from '../src/js/utils.js';
+import { rng, crc32, speedStats } from '../src/js/utils.js';
 import { buildMeta, parseMeta, headerBits, parseHeader, buildInfo, parseInfo, encodeCodeword } from '../src/js/protocol.js';
 import { speedLevels, defaultSpeed } from '../src/js/settings.js';
 const r = rng(3);
@@ -31,5 +31,11 @@ for (const [w, h, name] of [[1920, 1080, 'laptop'], [1366, 768, 'small laptop'],
   const l = speedLevels(w, h); assert(l.length >= 4 && l.length <= 10, `${name}: ${l.length} speeds`);
   l.forEach((x, i) => assert(x.speed === i + 1 && x.tx * x.cellPx * 40 <= w && x.ty * x.cellPx * 40 <= h));
   console.log(name, l.map((x) => `${x.speed}:${x.tx}x${x.ty}`).join(' '), '| default', defaultSpeed(l, w, h));
+}
+{ // 10 s: slow start, 100 B/s, 300 B/s for a second, a two second pause
+  const log = []; for (let t = 50; t < 10000; t += 100) if (t < 6000 || t > 8000) log.push([5000 + t, t < 1000 ? 1 : t > 3000 && t < 4000 ? 30 : 10]);
+  const s = speedStats(log, 5000, 15000); assert.deepStrictEqual([s.windows.length, s.max, s.min, s.paused], [10, 300, 100, 2]);
+  const one = speedStats([[10, 500]], 0, 100); assert(one.windows.length === 1 && one.max === 5000 && one.paused === 0);
+  const none = speedStats([], 5, 5); assert(none.max === 0 && none.min === 0);
 }
 console.log('ok');

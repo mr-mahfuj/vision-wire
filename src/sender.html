@@ -45,6 +45,7 @@
           <div class="stepper" role="group" aria-label="Speed">
             <button type="button" id="slower" aria-label="Slower">−</button><output id="speed">4</output><button type="button" id="faster" aria-label="Faster">+</button>
           </div>
+          <label id="fastRow" class="switch" hidden><input type="checkbox" role="switch" id="fast">60 fps camera</label>
           <p id="rate"></p>
         </li>
         <li class="step-start"><h2>Start, and keep the whole screen in view</h2><button type="button" id="start">Start sending</button></li>
@@ -54,7 +55,7 @@
         <p>For experimenting. Speed sets these for you.</p>
         <label>Cell size, in pixels <input id="cell" type="number" inputmode="numeric" min="2" max="60"></label>
         <label>Colours <select id="mod"><option value="1">8 colours</option><option value="0">Black and white</option></select></label>
-        <label>Pictures per second <select id="fps"><option>15</option><option selected>30</option><option>60</option></select></label>
+        <label>Pictures per second <select id="fps"><option>15</option><option selected>30</option><option value="60">60, may stall</option></select></label>
       </details>
     </div>
   </main>

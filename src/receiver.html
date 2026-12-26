@@ -31,7 +31,7 @@
     <section id="live" hidden>
       <div id="suggest" hidden>
         <output id="number"></output>
-        <div><p class="lead">Set this Speed on the other device, then press Start sending there.</p><p id="estimate"></p></div>
+        <div><p class="lead" id="say"></p><p id="estimate"></p></div>
       </div>
       <div id="run" hidden>
         <div class="nums"><b id="percent">0%</b><span id="speed"></span></div>
@@ -59,7 +59,7 @@
   </main>
   <dialog id="settings" aria-labelledby="settingsTitle">
     <h2 id="settingsTitle">Camera settings</h2>
-    <label>Quality <select id="quality"><option value="1080p30">1080p</option><option value="1080p60">1080p at 60 fps</option><option value="4k30">4K, for new phones</option><option value="720p30">720p, for older phones</option></select></label>
+    <label>Quality <select id="quality"><option value="auto">Automatic</option><option value="1080p30">1080p at 30 fps, saves battery</option><option value="4k30">4K, for new phones</option><option value="720p30">720p, for older phones</option></select></label>
     <label id="expo" hidden>Brightness <input type="range" id="exposure"></label>
     <details><summary>Technical details</summary><pre id="detail"></pre></details>
     <button type="button" id="closeSettings">Done</button>

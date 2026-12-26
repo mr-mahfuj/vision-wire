@@ -88,9 +88,9 @@ export function encodeCodeword(info) {
   return innerCode().encodeWords(w);
 }
 
-export function buildMeta({ size, rawSize, crc, gzip, name, type, w = 0, h = 0 }) {
+export function buildMeta({ size, rawSize, crc, gzip, name, type, w = 0, h = 0, fast = false }) {
   const b = new Uint8Array(PAYLOAD), d = new DataView(b.buffer);
-  d.setUint32(0, size); d.setUint32(4, rawSize); d.setUint32(8, crc); b[12] = gzip ? 1 : 0;
+  d.setUint32(0, size); d.setUint32(4, rawSize); d.setUint32(8, crc); b[12] = (gzip ? 1 : 0) | (fast ? 2 : 0); // fast: the sender's screen can use a 60 fps camera
   d.setUint16(13, w); d.setUint16(15, h); // sender's screen, so that the receiver can suggest a Speed
   const enc = new TextEncoder(), cut = (s, n) => { let e = enc.encode(s); while (e.length > n) { s = [...s].slice(0, -1).join(''); e = enc.encode(s); } return e; };
   const t = cut(type || '', 40);
@@ -102,6 +102,6 @@ export function buildMeta({ size, rawSize, crc, gzip, name, type, w = 0, h = 0 }
 }
 export function parseMeta(b) {
   const d = new DataView(b.buffer, b.byteOffset), dec = new TextDecoder();
-  return { size: d.getUint32(0), rawSize: d.getUint32(4), crc: d.getUint32(8), gzip: b[12] === 1, w: d.getUint16(13), h: d.getUint16(15),
+  return { size: d.getUint32(0), rawSize: d.getUint32(4), crc: d.getUint32(8), gzip: !!(b[12] & 1), fast: !!(b[12] & 2), w: d.getUint16(13), h: d.getUint16(15),
     type: dec.decode(b.subarray(19, 19 + b[17])), name: dec.decode(b.subarray(19 + b[17], 19 + b[17] + b[18])) };
 }

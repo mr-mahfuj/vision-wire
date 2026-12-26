@@ -1,6 +1,6 @@
 // Draws frames on the sender's screen: whole device pixels only, evenly paced.
 import { gridFor } from './encoder.js';
-import { setupGrid } from './settings.js';
+import { setupGrid, fastHold } from './settings.js';
 
 export class Renderer {
   constructor(canvas, worker) {
@@ -35,15 +35,17 @@ export class Renderer {
     while (this.queue.length + this.asked < want) { this.asked++; this.worker.postMessage({ tx, ty, mod, setup, tag: this.tag }); }
   }
   start() {
-    if (this.running) return; this.running = true; let last = 0, prev = 0, refresh = 16.7;
+    if (this.running) return; this.running = true; let last = 0, prev = 0, refresh = 16.7; const first = [];
     const tick = (t) => {
       if (!this.running) return; requestAnimationFrame(tick);
       const dt = t - prev; prev = t;
       if (dt > 3 && dt < 40) refresh += (dt - refresh) * 0.05;
+      if (first.length < 60 && dt < 100 && first.push(dt) === 60) { refresh = first.sort((a, b) => a - b)[30]; this.onrefresh?.(1000 / refresh); }
       // Hold every 8th frame one refresh longer. Otherwise a 30 fps camera can stay in step with
       // the screen and photograph the change-over between two frames at the same spot forever.
       const hold = this.shown % 8 === 0 && this.fps < 60 ? refresh : 0;
-      if (t - last < 1000 / this.fps + hold - refresh / 2 || !this.level) return;
+      const stay = this.fast ? fastHold(1000 / refresh) * refresh : 1000 / this.fps + hold;
+      if (t - last < stay - refresh / 2 || !this.level) return;
       const f = this.queue.shift(); if (!f) return;
       last = t; if (this.level.setup) this.still = f;
       this.show(f); this.fill();

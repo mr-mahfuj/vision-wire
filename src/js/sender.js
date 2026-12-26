@@ -1,12 +1,12 @@
 import { Renderer } from './renderer.js';
 import { buildMeta } from './protocol.js';
 import { gridFor } from './encoder.js';
-import { speedLevels, defaultSpeed, topRate, FPS } from './settings.js';
+import { speedLevels, defaultSpeed, topRate, FPS, FAST_HZ, fastHold } from './settings.js';
 import { formatBytes, formatTime } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 let worker, renderer, wake, file, about; // about: what buildMeta needs
-let screenSize = [0, 0], levels = [], speed = 0;
+let screenSize = [0, 0], levels = [], speed = 0, hz = 60; // hz: refresh rate of this screen
 
 /** Pixels the code will have once it fills the screen. iPhones cannot go full screen, so there it is the window. */
 function stageSize() {
@@ -41,7 +41,8 @@ function ready(info) {
   const canvas = $('screen').cloneNode(); $('screen').replaceWith(canvas); // a fresh canvas and observer for every file
   $('name').textContent = about.name; $('size').textContent = formatBytes(about.rawSize); $('start').textContent = 'Start sending';
   view('setup'); renderer = window.visionWire = new Renderer(canvas, worker); renderer.onresize = draw;
-  if (!measure()) describe(); worker.postMessage({ meta: buildMeta({ ...about, w: screenSize[0], h: screenSize[1] }) }); // the screen may have been turned meanwhile
+  $('fast').checked = false; if (!measure()) describe(); worker.postMessage({ meta: metaNow() }); // the screen may have been turned meanwhile
+  renderer.onrefresh = (v) => { hz = v; $('fastRow').hidden = hz < FAST_HZ; if (hz >= FAST_HZ) { worker.postMessage({ meta: metaNow() }); if (renderer.level?.setup) { renderer.level = null; draw(); } } };
   renderer.start();
 }
 
@@ -53,17 +54,19 @@ function measure() {
   return true;
 }
 function setSpeed(n) { speed = Math.max(1, Math.min(levels.length, n)); $('cell').value = levels[speed - 1].cellPx; $('mod').value = 1; $('fps').value = FPS; describe(); }
+const metaNow = () => buildMeta({ ...about, w: screenSize[0], h: screenSize[1], fast: hz >= FAST_HZ });
+const isFast = () => hz >= FAST_HZ && $('fast').checked && +$('fps').value === FPS;
 const chosen = () => ({ cellPx: Math.max(2, Math.min(60, Math.round(+$('cell').value) || 4)), mod: +$('mod').value });
 function describe() {
   const { cellPx, mod } = chosen(), fps = +$('fps').value, custom = cellPx !== levels[speed - 1]?.cellPx || mod !== 1 || fps !== FPS;
-  const rate = topRate(gridFor(...screenSize, cellPx), mod, fps) * 0.65; // what usually remains after shutter seams and start-up
+  const rate = isFast() ? topRate(gridFor(...screenSize, cellPx), mod, hz / fastHold(hz)) * 0.8 : topRate(gridFor(...screenSize, cellPx), mod, fps) * 0.65; // what usually remains after shutter seams and start-up
   $('speed').textContent = custom ? 'Custom' : speed; $('speed').classList.toggle('custom', custom);
   if ($('speed').dataset.was !== $('speed').textContent) { $('speed').dataset.was = $('speed').textContent; $('speed').animate?.([{ transform: 'scale(.86)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,1.6,.4,1)' }); }
   $('slower').disabled = !custom && speed <= 1; $('faster').disabled = !custom && speed >= levels.length;
   if (!file) return;
   $('rate').textContent = rate ? `Takes about ${formatTime(file.wire / rate)} if the camera keeps up.` : 'These cells are too large for this screen.';
 }
-function draw() { if (!renderer) return; renderer.fps = +$('fps').value; renderer.set(document.body.dataset.view === 'live' ? chosen() : { setup: true }); }
+function draw() { if (!renderer) return; renderer.fps = +$('fps').value; renderer.fast = isFast(); renderer.set(document.body.dataset.view === 'live' ? chosen() : { setup: true }); }
 
 function view(name) {
   document.body.dataset.view = name; $('pick').hidden = name !== 'pick'; $('prep').hidden = name !== 'prep'; $('setup').hidden = name !== 'setup' && name !== 'live'; scrollTo(0, 0);
@@ -83,7 +86,7 @@ async function keepAwake() { wake = await navigator.wakeLock?.request('screen').
 $('file').onchange = $('photo').onchange = (e) => e.target.files[0] && send(e.target.files[0]);
 $('textForm').onsubmit = (e) => { e.preventDefault(); const t = $('text').value; if (t) send(new File([t], 'message.txt', { type: 'text/plain' })); else $('pickError').textContent = 'Type or paste some text first.'; };
 $('slower').onclick = () => setSpeed(speed - ($('speed').classList.contains('custom') ? 0 : 1)); $('faster').onclick = () => setSpeed(speed + ($('speed').classList.contains('custom') ? 0 : 1));
-for (const id of ['cell', 'mod', 'fps']) $(id).onchange = describe;
+for (const id of ['cell', 'mod', 'fps', 'fast']) $(id).onchange = describe;
 $('start').onclick = start; $('change').onclick = $('cancel').onclick = back;
 $('back').onclick = (e) => { if (document.body.dataset.view !== 'pick') { e.preventDefault(); back(); } };
 addEventListener('popstate', () => { if (document.body.dataset.view === 'live') { pause(); history.pushState({ sending: true }, ''); } else if (worker) leave(); });
@@ -91,7 +94,7 @@ if (history.state?.sending) history.replaceState(null, ''); // reloaded: the fil
 $('code').onclick = pause;
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) pause(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') pause(); });
-addEventListener('resize', () => { if (worker && document.body.dataset.view === 'setup' && measure()) { worker.postMessage({ meta: buildMeta({ ...about, w: screenSize[0], h: screenSize[1] }) }); renderer.level = null; draw(); } });
+addEventListener('resize', () => { if (worker && document.body.dataset.view === 'setup' && measure()) { worker.postMessage({ meta: metaNow() }); renderer.level = null; draw(); } });
 const drop = $('drop');
 addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
 addEventListener('dragleave', () => drop.classList.remove('over'));

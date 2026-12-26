@@ -5,6 +5,12 @@ import { dataTiles, MODS } from './protocol.js';
 import { PAYLOAD } from './fec.js';
 
 export const FPS = 30;
+/** Screens from this refresh rate on can send faster to a 60 fps camera. */
+export const FAST_HZ = 72;
+/** Refreshes a frame must stay so that a 60 fps camera always gets one clean picture of it: its 17 ms between
+ *  pictures plus some exposure. Changing at every refresh would be faster on paper, but can lock into a
+ *  rhythm where every picture shows two frames at once (bench/timing.js). */
+export const fastHold = (hz) => Math.max(1, Math.ceil(hz * 0.02 - 0.05));
 
 /** [{ speed, cellPx, tx, ty }] for a screen of w x h device pixels, slowest first. */
 export function speedLevels(w, h) {

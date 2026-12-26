@@ -1,22 +1,62 @@
-body {
-    background-color: aquamarine
-}
+:root { --ink: #10211f; --panel: #17302d; --line: #35524d; --mint: #7fffd4; --text: #eafaf5; --soft: #a9c6bf; --bad: #ffb4a2; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--ink); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+h1 { font-size: 2rem; line-height: 1.15; margin: 0 0 .5rem; letter-spacing: -.01em; }
+h2 { font-size: 1.25rem; margin: 0 0 .25rem; overflow-wrap: anywhere; }
+p { margin: 0 0 1rem; }
+a { color: var(--mint); }
+button, .button, select, textarea, input[type=range] { font: inherit; }
+button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.1rem; border: 0; border-radius: 8px; background: var(--mint); color: #06231c; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
+button.plain { background: transparent; color: var(--text); border: 1px solid var(--line); }
+button:hover, .button:hover { filter: brightness(1.08); }
+:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+select { min-height: 44px; padding: 0 .5rem; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; max-width: 100%; }
+.error { color: var(--bad); } .error:empty { display: none; }
+.back { white-space: nowrap; color: var(--soft); text-decoration: none; font-weight: 600; }
 
-.container {
-    display: flex;
-    flex-direction: row;
-}
+/* home and file picker */
+main { max-width: 34rem; margin: 0 auto; padding: max(8vh, 1.5rem) max(1.25rem, env(safe-area-inset-left)) 2rem; }
+main > p { color: var(--soft); }
+nav { display: grid; gap: .75rem; margin: 1.5rem 0; }
+.choice { display: flex; flex-direction: column; padding: 1.1rem 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; }
+.choice b { font-size: 1.25rem; color: var(--mint); } .choice span { color: var(--soft); }
+.choice:hover { border-color: var(--mint); }
+.quiet { font-size: .9rem; }
+#pick .back { display: inline-block; margin-bottom: 1.5rem; }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 11rem; border: 2px dashed var(--line); border-radius: 12px; cursor: pointer; text-align: center; margin: 1rem 0 1.5rem; }
+.drop b { color: var(--mint); font-size: 1.15rem; } .drop span { color: var(--soft); }
+.drop:hover, .drop.over, .drop:focus-within { border-color: var(--mint); }
+.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#textForm { display: grid; gap: .5rem; } #textForm button { justify-self: start; }
+textarea { width: 100%; padding: .75rem; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
 
-.screen-link button{
-    background-color: rgb(40, 53, 53);
-    color: white;
-    padding: 10px;
-    margin: 10px;
-    border-radius: 10px;
-    width: 140px;
-}
-.screen-link button:hover{
-    cursor: pointer;
-    background-color: rgb(61, 80, 80);
-}
+/* sender stage: the canvas gets every pixel the bar does not need */
+#stage { position: fixed; inset: 0; display: flex; flex-direction: column; background: #fff; }
+#screen { flex: 1; min-height: 0; width: 100%; display: block; }
+.bar { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; padding: .5rem max(.9rem, env(safe-area-inset-right)) calc(.5rem + env(safe-area-inset-bottom)) max(.9rem, env(safe-area-inset-left)); background: var(--ink); font-size: .9rem; }
+.bar label { display: flex; align-items: center; gap: .4rem; color: var(--soft); }
+.bar-file { flex: 1 1 10rem; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.bar-file b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bar-file span { color: var(--soft); font-size: .8rem; font-variant-numeric: tabular-nums; }
+#stage:fullscreen .bar, #stage.full .bar { display: none; }
 
+/* receiver: camera fills the phone, controls stay under the thumb */
+body.receiver { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; background: #000; }
+#view { position: relative; flex: 1; min-height: 0; }
+#view video, #view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#view canvas { pointer-events: none; }
+.top { position: absolute; inset: 0 0 auto; display: flex; gap: .75rem; align-items: center; padding: calc(.5rem + env(safe-area-inset-top)) 1rem .5rem; background: linear-gradient(#000b, #0000); z-index: 1; }
+.top .back { margin-right: auto; color: #fff; } .top label { display: flex; align-items: center; gap: .4rem; min-width: 0; font-size: .85rem; } .top select, .top button { background: #0009; }
+.sheet { flex: none; max-height: 70dvh; overflow: auto; background: var(--ink); padding: 1rem max(1.1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left)); }
+#hint { font-size: 1.1rem; font-weight: 600; margin-bottom: .6rem; min-height: 1.5em; }
+.meter { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; } .meter i { display: block; height: 100%; width: 0; background: var(--mint); }
+.nums { display: flex; gap: 1rem; align-items: baseline; margin: .4rem 0 .5rem; font-variant-numeric: tabular-nums; } .nums b { font-size: 1.4rem; } .nums span { color: var(--soft); } #fname { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.best { background: var(--panel); border-radius: 8px; padding: .5rem .75rem; margin-bottom: .5rem; }
+#expo { display: flex; gap: .75rem; align-items: center; color: var(--soft); min-height: 44px; } #expo input { flex: 1; accent-color: var(--mint); }
+details { color: var(--soft); font-size: .85rem; } summary { min-height: 32px; cursor: pointer; } pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }
+#rimg { max-width: 100%; max-height: 35dvh; border-radius: 8px; } #rtext { max-height: 30dvh; overflow: auto; background: var(--panel); padding: .75rem; border-radius: 8px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  body.receiver { flex-direction: row; } .sheet { width: 17rem; max-height: none; } .top { right: 17rem; }
+}

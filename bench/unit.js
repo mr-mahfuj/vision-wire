@@ -1,0 +1,29 @@
+// Codec self-tests without any camera: fountain overhead, LDPC, packet format.
+import assert from 'node:assert';
+import { FountainEncoder, FountainDecoder, PAYLOAD, innerCode } from '../src/js/fec.js';
+import { rng, crc32 } from '../src/js/utils.js';
+import { buildMeta, parseMeta, headerBits, parseHeader, buildInfo, parseInfo, encodeCodeword } from '../src/js/protocol.js';
+const r = rng(3);
+const make = (n) => Uint8Array.from({ length: n }, () => r());
+for (const size of [1, 100, 1000, 20000, 200000, 1e6, 5e6]) {
+  const trials = size > 5e5 ? 1 : 20; let used = 0, k = 0, worst = 0, ms = 0;
+  for (let t = 0; t < trials; t++) {
+    const data = make(size), e = new FountainEncoder(data), d = new FountainDecoder(size);
+    let n = 0; const loss = 0.4, start = r() % 100000;
+    const t0 = performance.now();
+    for (let id = start; !d.complete; id++) { if (r() / 2 ** 32 < loss) continue; d.add(id, e.packet(id)); n++; assert(n < d.total * 2 + 200, 'never decodes'); }
+    ms += performance.now() - t0;
+    assert.equal(crc32(d.result()), crc32(data)); used += n; k += d.total; worst = Math.max(worst, n - d.total);
+  }
+  console.log(`fountain ${size} B: overhead ${((used / k - 1) * 100).toFixed(2)}% (avg +${((used - k) / trials).toFixed(1)}, worst +${worst} packets), ${(ms / trials).toFixed(0)} ms`);
+}
+const m = parseMeta(buildMeta({ size: 5, rawSize: 9, crc: 0xfffffff0, gzip: true, name: 'ছবি '.repeat(40) + '.jpeg', type: 'image/jpeg' }));
+assert(m.name.endsWith('.jpeg') && m.type === 'image/jpeg' && m.crc === 0xfffffff0 && m.gzip && !m.name.includes('\ufffd'));
+assert.deepEqual(parseHeader(headerBits(2, 15, 8, 1)), { corner: 2, tx: 15, ty: 8, mod: 1 });
+const info = buildInfo(123456, 777, make(PAYLOAD)); assert.equal(parseInfo(info).id, 123456); info[50] ^= 1; assert.equal(parseInfo(info), null);
+const code = innerCode();
+for (let t = 0; t < 50; t++) { // packed and plain encoder agree, and the result is a valid codeword
+  const inf = make(144), w = encodeCodeword(inf), bits = new Uint8Array(1536); for (let i = 0; i < 1152; i++) bits[i] = (inf[i >> 3] >> (i & 7)) & 1;
+  code.encode(bits); assert(bits.every((b, i) => b === ((w[i >> 5] >>> (i & 31)) & 1))); assert.equal(code.decode(Int8Array.from(bits, (b) => (b ? -30 : 30))), 0);
+}
+console.log('ok');

@@ -1,15 +1,34 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vision wire</title>
-    <link rel="stylesheet" href="./css/style.css">
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Send – Vision Wire</title>
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="module" src="./js/sender.js"></script>
 </head>
-<body>
-    <div class="sender">
-        Hello this is sender screen
+<body class="sender">
+  <main id="pick">
+    <a class="back" href="./index.html">Vision Wire</a>
+    <h1>Send</h1>
+    <label id="drop" class="drop"><input type="file" id="file"><b>Choose a file</b><span>or drop it here</span></label>
+    <form id="textForm">
+      <label for="text">Or send text</label>
+      <textarea id="text" rows="4" placeholder="Paste a link or a note"></textarea>
+      <button type="submit">Send text</button>
+    </form>
+    <p id="pickError" class="error" role="alert"></p>
+  </main>
+  <section id="stage" hidden>
+    <canvas id="screen" aria-label="Moving code for the receiving camera"></canvas>
+    <div class="bar" id="bar">
+      <div class="bar-file"><b id="name"></b><span id="rate"></span></div>
+      <label>Grid <select id="level"></select></label>
+      <label>Colour <select id="mod"><option value="1">Colour</option><option value="0">Black &amp; white</option></select></label>
+      <label>Frames/s <select id="fps"><option>15</option><option selected>30</option><option>60</option></select></label>
+      <button type="button" id="full">Full screen</button>
+      <button type="button" id="stop" class="plain">Stop</button>
     </div>
+  </section>
 </body>
 </html>

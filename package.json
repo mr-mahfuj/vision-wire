@@ -1,0 +1,9 @@
+{
+  "name": "vision-wire",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node bench/unit.js"
+  }
+}

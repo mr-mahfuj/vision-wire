@@ -66,13 +66,13 @@ const jobs = {
         const id = d.getUint32(o), s = d.getUint32(o + 4), body = packets.slice(o + 8, o + REC);
         if (s === finished) continue;
         if (s !== session) { if (session < 0 || ++rival > 20) reset(s); else continue; } else rival = 0;
-        if (id === SETUP_ID && meta) { const { w, h } = parseMeta(body); meta.w = w; meta.h = h; }
+        if (id === SETUP_ID && meta) { const { w, h, fast } = parseMeta(body); Object.assign(meta, { w, h, fast }); }
         if (id >= META_BASE) { if (!meta) { meta = parseMeta(body); fd = new FountainDecoder(meta.size); for (const [i, b] of early) { fd.add(i, b); fresh++; } early.clear(); } }
         else if (fd) { if (fd.add(id, body)) fresh++; }
         else if (early.size < 60000) early.set(id, body);
       }
       if (session < 0) return;
-      const name = meta && { name: meta.name, size: meta.rawSize, wire: meta.size, w: meta.w, h: meta.h };
+      const name = meta && { name: meta.name, size: meta.rawSize, wire: meta.size, w: meta.w, h: meta.h, fast: meta.fast };
       if (!fd?.complete) { postMessage({ session, meta: name, fresh, progress: fd ? fd.progress : 0, waiting: early.size }); return; }
       postMessage({ saving: true, fresh }); let bytes = fd.result(); const m = meta; finished = session; reset(-1);
       if (crc32(bytes) !== m.crc) { finished = -1; postMessage({ error: 'The file arrived damaged. Starting over.' }); return; }

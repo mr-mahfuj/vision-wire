@@ -1,4 +1,4 @@
-import { GlSampler, openCamera, eachFrame } from './camera.js';
+import { GlSampler, openCamera, setRate, eachFrame } from './camera.js';
 import { Locator, cellPass, project } from './locator.js';
 import { PAYLOAD } from './fec.js';
 import { speedLevels, suggestLevel, levelOf, cameraScale, blurFrom, minCell, topRate } from './settings.js';
@@ -10,7 +10,7 @@ const spawn = (job) => { const w = new Worker(new URL('./worker.js', import.meta
 let cam = null, stopFrames = null, sampler, locator, workers = [], assembler, devices = [], devIndex = -1, wake;
 let S = null; // statistics of the running transfer
 const freshStats = () => ({ t0: 0, rate: 0, recent: [], seen: 0, used: 0, good: 0, total: 0, ms: 0, locMs: 0, model: null, state: 'searching', info: {}, key: '', progress: 0, meta: null, lastLock: 0,
-  phase: 'find', setupFrames: 0, blurs: [], blur: undefined, levels: [], pick: null, noise: 0, cell: 0, advice: '', adviceAt: 0, runFrames: 0, tooFast: 99, log: [], last: null });
+  phase: 'find', setupFrames: 0, blurs: [], blur: undefined, levels: [], pick: null, noise: 0, cell: 0, advice: '', adviceAt: 0, runFrames: 0, tooFast: 99, log: [], last: null, camFps: 0, times: [], usedAt: [], fast: false, slowed: false, judged: false });
 
 /** Called on page load already, so that the first camera frames do not wait for compilation. */
 function startWorkers() {
@@ -31,7 +31,7 @@ async function start() {
     if (ec) { ex.min = ec.min; ex.max = ec.max; ex.step = ec.step || 0.1; ex.value = cam.track.getSettings().exposureCompensation ?? 0; }
     startWorkers();
     locator = new Locator();
-    if (keep) Object.assign(keep, { model: null, state: 'searching', key: '', blurs: [], blur: undefined, setupFrames: 0, pick: null, advice: '', tooFast: 99, painted: 0, sampling: 0 }); else assembler.postMessage({ clear: true });
+    if (keep) Object.assign(keep, { model: null, state: 'searching', key: '', blurs: [], blur: undefined, setupFrames: 0, pick: null, advice: '', tooFast: 99, painted: 0, sampling: 0, times: [], usedAt: [], fast: false, slowed: false, judged: false }); else assembler.postMessage({ clear: true });
     S = keep ?? freshStats(); show('live'); if (!history.state?.filming) history.pushState({ filming: true }, ''); // the phone's own Back button then stops the camera
     stopFrames = eachFrame(video, onFrame); paint();
     wake = await navigator.wakeLock?.request('screen').catch(() => null);
@@ -48,13 +48,14 @@ function fail(e) {
 function stopCamera() { stopFrames?.(); stopFrames = null; cam?.stream.getTracks().forEach((t) => t.stop()); cam = null; wake?.release?.(); wake = null; }
 
 function onFrame() {
-  const s = S; s.seen++;
+  const s = S; s.seen++; const at = performance.now(); s.times.push(at); if (s.times.length > 90) s.times.shift();
+  if (s.seen % 10 === 0) { const gaps = s.times.slice(-31).map((t, i, all) => t - all[i - 1]).slice(1).sort((x, y) => x - y); s.camFps = gaps.length > 8 ? 1000 / gaps[gaps.length >> 1] : 0; } if (s.phase === 'run') keepUp();
   const w = workers.reduce((a, b) => (b.busy < a.busy ? b : a)); if (w.busy > 1 || s.sampling > 1) return; // phone cannot keep up: skip, the fountain code does not mind
   const t = performance.now(); let m;
   try { sampler.upload(video); s.info = {}; m = locator.locate(sampler, s.info); } catch (e) { fail(e); return; }
   s.state = m ? 'locked' : s.info.state; s.model = m; s.locMs += (performance.now() - t - s.locMs) * 0.1;
   if (!m) return;
-  s.lastLock = t; s.used++; w.busy++; s.sampling = (s.sampling || 0) + 1;
+  s.lastLock = t; s.used++; s.usedAt.push(t); if (s.usedAt.length > 90) s.usedAt.shift(); w.busy++; s.sampling = (s.sampling || 0) + 1;
   const meta = { cols: m.cols, rows: m.rows, tx: m.tx, ty: m.ty, mod: m.mod, t };
   sampler.sampleAsync(m, cellPass(m.tx, m.ty)).then((data) => { s.sampling--; w.postMessage({ data, ...meta }, [data.buffer]); }, (e) => { s.sampling--; w.busy--; fail(e); });
 }
@@ -64,12 +65,12 @@ function onDecoded({ packets, stats, t, tx, ty, mod, live }) {
   if (stats.good < 0.4 * stats.total) locator.recheck();
   if (packets.length) {
     if (live) s.last = { tx, ty, mod };
-    if (live && s.phase !== 'run') { s.t0 ||= t; s.phase = 'run'; s.runFrames = 0; s.good = stats.good; s.noise = stats.noise; s.advice = ''; } else if (!live && s.phase !== 'setup') { s.phase = 'setup'; s.setupFrames = 0; s.blurs = []; s.pick = null; }
+    if (live && s.phase !== 'run') { s.t0 ||= t; s.phase = 'run'; s.runFrames = 0; s.good = stats.good; s.noise = stats.noise; s.advice = ''; } else if (!live && s.phase !== 'setup') { s.phase = 'setup'; s.setupFrames = 0; s.blurs = []; s.pick = null; s.judged = false; }
     assembler.postMessage({ packets }, [packets.buffer]);
   }
   s.good += (stats.good - s.good) * 0.1; if (stats.good) s.noise += (stats.noise - s.noise) * 0.1;
   if (s.model) s.cell = cellSize(s.model);
-  if (s.phase === 'setup' && stats.good) judgeCamera(stats.noise); else if (s.phase === 'run') { s.runFrames++; if (mod) adviseWhileRunning(tx, ty); }
+  if (s.phase === 'setup' && stats.good) { judgeCamera(stats.noise); judgeRate(); } else if (s.phase === 'run') { s.runFrames++; if (mod) adviseWhileRunning(tx, ty); }
 }
 /** Camera pixels per cell. */
 function cellSize(m) {
@@ -85,6 +86,23 @@ function judgeCamera(noise) {
   s.levels = speedLevels(s.meta.w, s.meta.h); if (!s.levels.length) return;
   s.blur = s.blurs.sort((a, b) => a - b)[5]; s.pick = suggestLevel(s.levels, bestScale(), s.blur); navigator.vibrate?.(40);
 }
+/** 60 pictures per second only help a phone that can also read them: do pictures arrive on time, are they read,
+ *  and is there time to decode them at the size that is coming? */
+function judgeRate() {
+  const s = S; if (s.judged || !s.pick || !s.model) return;
+  const rate = cam?.track.getSettings().frameRate ?? 0; if (rate < 45) { s.judged = true; return; }
+  if (s.times.length < 40) return; // the first pictures come unevenly
+  s.judged = true;
+  const busy = (s.ms * s.pick.tx * s.pick.ty) / (s.model.tx * s.model.ty) / NW;
+  if (s.camFps > 45 && s.usedAt.filter((t) => t >= s.times.at(-20)).length > 14 && busy < 13) s.fast = true; else slowDown();
+  s.askedFast = s.fast && s.meta.fast;
+}
+function slowDown() { S.fast = false; S.slowed = true; S.times = []; S.usedAt = []; if (cam) setRate(cam.track, 30); }
+/** Falls back to 30 pictures per second when this device cannot read 60. */
+function keepUp() {
+  const s = S, span = s.times.at(-1) - s.times[0]; if (s.slowed || !s.fast || s.state !== 'locked' || s.times.length < 90) return;
+  if (s.usedAt.filter((t) => t >= s.times[0]).length < 0.55 * s.times.length || span > 2700) slowDown(); // fewer than about 33 per second
+}
 /** During the transfer the real picture is known, so correct the first guess, at most once every few seconds.
  *  Blur is only judged on the still code: moving frames that catch a screen change look blurred too. */
 function adviseWhileRunning(tx, ty) {
@@ -93,6 +111,7 @@ function adviseWhileRunning(tx, ty) {
   const cur = levelOf(s.levels, tx, ty), share = s.good / s.total, scale = s.cell / cur.cellPx, left = ((1 - s.progress) * s.meta.wire) / Math.max(1, s.rate); let to = null;
   if (share < 0.3) { if (scale > 0.8 * bestScale()) { to = s.levels[Math.max(1, Math.min(cur.speed - 1, s.pick?.speed ?? 99)) - 1]; s.tooFast = Math.min(s.tooFast, cur.speed); } } // too fine although the screen fills the picture
   else if (share > 0.7 && left > 12) { const p = suggestLevel(s.levels, scale, s.blur); if (p.speed > cur.speed && cur.speed + 1 < s.tooFast) to = s.levels[cur.speed]; }
+  if (s.slowed && s.meta.fast && s.askedFast) { s.advice = 'This device cannot keep up with 60 fps. Tap the other screen, switch 60 fps off and start again. Nothing received is lost.'; return; }
   s.advice = !to || to.speed === cur.speed ? '' : `${to.speed > cur.speed ? 'This camera can go faster.' : 'This is too fast for the camera.'} Tap the other screen, set Speed to ${to.speed} and start again. Nothing received is lost.`;
 }
 function onAssembled(d) {
@@ -110,7 +129,7 @@ function hint() {
   if (s.saving) return 'Everything arrived. Putting the file together.'; if (s.note && now - s.noteAt < 5000) return s.note;
   if (s.state !== 'locked') return now - s.lastLock < 700 ? '' : s.state === 'partial' ? 'Almost there. Get all four corner squares in view.' : s.phase === 'run' ? 'Point the camera back at the other screen.' : 'Point the camera at the code on the other device.';
   if (s.phase === 'find') return s.cell && s.cell < 2.5 ? 'Move closer.' : 'Code found. Hold still.';
-  if (s.phase === 'setup') return s.pick ? '' : 'Checking your camera. Hold still.';
+  if (s.phase === 'setup') return s.judged ? '' : 'Checking your camera. Hold still.';
   const m = s.model, W = video.videoWidth, H = video.videoHeight, c = [project(m, 0, 0), project(m, m.cols, 0)];
   const across = Math.abs(c[1][0] - c[0][0]) > Math.abs(c[1][1] - c[0][1]), wide = across ? m.cols > m.rows : m.rows > m.cols, share = s.good / Math.max(1, s.total);
   if (share > 0.6) return 'Hold steady.';
@@ -123,15 +142,16 @@ function paint() {
   if (!S) return; const s = S, now = performance.now();
   if (now - (s.painted || 0) > 200) {
     s.painted = now; if (s.state === 'locked' && now - s.lastLock > 600) s.state = 'searching';
-    document.body.dataset.phase = s.saving ? 'save' : s.phase; $('suggest').hidden = !(s.phase === 'setup' && s.pick); $('sub').hidden = s.phase !== 'find' || !!s.progress; $('run').hidden = s.phase !== 'run' && !s.progress;
+    document.body.dataset.phase = s.saving ? 'save' : s.phase; $('suggest').hidden = !(s.phase === 'setup' && s.pick && s.judged); $('sub').hidden = s.phase !== 'find' || !!s.progress; $('run').hidden = s.phase !== 'run' && !s.progress;
     const h = hint(); text('hint', h); $('hint').hidden = !h;
-    if (s.pick) { text('number', String(s.pick.speed)); text('estimate', `${s.meta.name}, ${formatBytes(s.meta.size)}. Takes about ${formatTime(((1 - s.progress) * s.meta.wire) / (topRate(s.pick) * 0.65))}.`); }
+    text('say', `${s.fast && s.meta?.fast ? 'Set this Speed and switch on 60 fps on' : 'Set this Speed on'} the other device, then press Start sending there.`);
+    if (s.pick) { text('number', String(s.pick.speed)); text('estimate', `${s.meta.name}, ${formatBytes(s.meta.size)}. Takes about ${formatTime(((1 - s.progress) * s.meta.wire) / (topRate(s.pick) * (s.fast ? (s.meta.fast ? 1.1 : 0.8) : 0.65)))}.`); }
     const pc = Math.floor(s.progress * 100); text('percent', `${pc}%`); $('fill').style.transform = `scaleX(${s.progress})`; $('fill').parentNode.setAttribute('aria-valuenow', pc);
     const fresh = s.recent.filter((r) => now - r[0] < 2000), span = fresh.length > 1 ? Math.max(500, now - fresh[0][0]) : 0;
     s.rate = span ? (fresh.reduce((a, r) => a + r[1], 0) * PAYLOAD * 1000) / span : 0;
     text('speed', s.saving ? '' : s.phase !== 'run' ? 'Paused' : s.rate > 100 ? `${formatBytes(s.rate)}/s, ${formatTime(((1 - s.progress) * s.meta.wire) / s.rate)} left` : ''); text('fname', s.meta ? `${s.meta.name}, ${formatBytes(s.meta.size)}` : '');
     $('advice').hidden = !s.advice || s.phase !== 'run' || !!s.saving; if (!$('advice').hidden && s.state === 'locked') $('hint').hidden = true; // one message at a time text('advice', s.advice);
-    text('detail', `Camera ${video.videoWidth}×${video.videoHeight}, ${Math.round(cam?.track.getSettings().frameRate || 0)} fps, ${s.used} of ${s.seen} pictures used\nGrid ${s.grid || 'not seen yet'}, ${s.cell.toFixed(1)} camera pixels per cell\nBlocks read ${Math.round(s.good)} of ${s.total}, noise ${s.noise.toFixed(3)}, blur ${Math.round(s.blur || 0)}\nLocate ${s.locMs.toFixed(0)} ms, decode ${s.ms.toFixed(0)} ms, ${NW} workers`);
+    text('detail', `Camera ${video.videoWidth}×${video.videoHeight}, ${Math.round(s.camFps)} fps${s.slowed ? ' (60 was too much for this device)' : ''}, ${s.used} of ${s.seen} pictures used\nGrid ${s.grid || 'not seen yet'}, ${s.cell.toFixed(1)} camera pixels per cell\nBlocks read ${Math.round(s.good)} of ${s.total}, noise ${s.noise.toFixed(3)}, blur ${Math.round(s.blur || 0)}\nLocate ${s.locMs.toFixed(0)} ms, decode ${s.ms.toFixed(0)} ms, ${NW} workers`);
   }
   drawCorners();
   if (stopFrames) requestAnimationFrame(paint);
@@ -158,6 +178,7 @@ function report(s, secs, end, size, wire) {
   if (several) rows.push(['Fastest', rate(max)], ['Slowest', rate(min)]);
   if (paused >= 1) rows.push(['Paused', `${paused.toFixed(0)} s`]);
   if (s.last && s.meta?.w) { const levels = speedLevels(s.meta.w, s.meta.h), l = levels.find((v) => v.tx === s.last.tx && v.ty === s.last.ty); rows.push(['Speed setting', l && s.last.mod ? String(l.speed) : 'Custom']); }
+  if (s.camFps) rows.push(['Camera', `${Math.round(s.camFps)} fps`]);
   rows.push(['Pictures read', `${Math.round((100 * s.used) / Math.max(1, s.seen))}%`]);
   if (wire < size) rows.push(['Sent as', `${formatBytes(wire)}, packed`]);
   $('stats').replaceChildren(...rows.map(([k, v]) => { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; d.append(a, b); return d; }));

@@ -35,7 +35,8 @@ The code flickers quickly while sending, which can affect people with photosensi
 | Outer code | Fountain code, under 2% overhead above 20 KB | Any packets will do, in any order, from any grid. Missed frames are never resent |
 | Speed | One number for the cell size. Both devices derive the same list from the sender's screen size | Easy to read off one screen and set on the other |
 | Suggestion | The phone measures cell noise on the still code and predicts it for smaller cells | One look instead of trying every grid |
-| Pacing | 30 fps, every 8th frame held one refresh longer | Stops camera and screen locking in step on the change-over between frames |
+| 60 fps camera | The phone films at 60 fps by itself if it can also read that fast, otherwise at 30. Senders with a 72 Hz or faster screen offer a **60 fps camera** switch, which shows each frame for just over 20 ms | A frame must stay longer than the camera's 17 ms between pictures. A new frame on every refresh of a 60 Hz screen can lock into a rhythm with no clean picture at all (`bench/timing.js`) |
+| Pacing | Otherwise 30 fps, every 8th frame held one refresh longer | Stops camera and screen locking in step on the change-over between frames |
 
 `src/js`: `settings` (Speed, suggestion) · `protocol` (layout, packets) · `ldpc`, `fec` · `encoder`, `renderer`, `sender` ·
 `camera` (WebGL sampler), `locator`, `decoder`, `kernel` (WASM), `receiver` · `worker` ·
@@ -60,6 +61,14 @@ frame, every file compared byte for byte (`bench/e2e.js`):
 The suggested Speed decoded every block on all seven simulated cameras tried (`bench/suggest.js`). It is
 deliberately careful: on some of them the next Speed up would have worked too.
 
+Effect of 60 fps (simulated 720p camera, Speed 4, files of 350 to 500 KB):
+
+| Camera and screen | Whole transfer |
+|---|---|
+| 30 fps, 60 Hz | 340–364 KB/s |
+| 60 fps, 60 Hz | 373–417 KB/s |
+| 60 fps, 120 Hz with the 60 fps switch on | 505–529 KB/s |
+
 Colour against black and white at the same grid: three times the speed on every camera, as long as a cell
 covers about 2.5 camera pixels or more. Below that, choose a coarser grid or black and white.
 
@@ -70,6 +79,8 @@ Not tested yet: real phones, Safari, Firefox. The receiver needs WebGL 2.
 ```bash
 npm test                                   # codec self-tests, 2 s
 node bench/e2e.js '1080p good' 3 1300 42   # real pages in Chrome with a simulated camera feed, ~1 min
+MODE=120 node bench/e2e.js '720p poor' 5 500 58   # 60 fps camera and 120 Hz screen; MODE=60 for a 60 Hz one
+node bench/timing.js                       # which pacing suits which screen and camera, 5 s
 node bench/suggest.js                      # is the suggested Speed right? 7 cameras, ~1 min
 node bench/sweep.js density                # grid sizes x cameras, ~1.5 min
 node bench/seam.js                         # sender pacing, ~1 min

@@ -86,8 +86,8 @@ export class GlSampler {
 }
 
 export const QUALITIES = {
+  auto: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, // then 60 fps, if that costs no pixels
   '1080p30': { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
-  '1080p60': { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
   '4k30': { width: { ideal: 3840 }, height: { ideal: 2160 }, frameRate: { ideal: 30 } },
   '720p30': { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
 };
@@ -96,7 +96,16 @@ export async function openCamera(quality, deviceId) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...QUALITIES[quality], ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }) } });
   const track = stream.getVideoTracks()[0], caps = track.getCapabilities?.() ?? {};
   if (caps.focusMode?.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+  if (quality === 'auto' && (caps.frameRate?.max ?? 0) >= 50) await setRate(track, 60);
   return { stream, track, caps };
+}
+/** Changes the pictures per second. Undone when the camera would pay for it with a smaller picture. */
+export async function setRate(track, fps) {
+  const { width, height } = track.getSettings(), size = { width: { ideal: width }, height: { ideal: height } };
+  try {
+    await track.applyConstraints({ ...size, frameRate: { ideal: fps } }); const s = track.getSettings();
+    if (s.width * s.height < 0.95 * width * height) await track.applyConstraints({ ...size, frameRate: { ideal: 30 } });
+  } catch { /* the camera keeps its rate */ }
 }
 /** Calls fn once per camera frame until the returned function is called. */
 export function eachFrame(video, fn) {

@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { FountainEncoder, FountainDecoder, PAYLOAD, innerCode } from '../src/js/fec.js';
 import { rng, crc32, speedStats } from '../src/js/utils.js';
 import { buildMeta, parseMeta, headerBits, parseHeader, buildInfo, parseInfo, encodeCodeword } from '../src/js/protocol.js';
-import { speedLevels, defaultSpeed } from '../src/js/settings.js';
+import { speedLevels, defaultSpeed, fastHold } from '../src/js/settings.js';
 const r = rng(3);
 const make = (n) => Uint8Array.from({ length: n }, () => r());
 for (const size of [1, 100, 1000, 20000, 200000, 1e6, 5e6]) {
@@ -38,4 +38,6 @@ for (const [w, h, name] of [[1920, 1080, 'laptop'], [1366, 768, 'small laptop'],
   const one = speedStats([[10, 500]], 0, 100); assert(one.windows.length === 1 && one.max === 5000 && one.paused === 0);
   const none = speedStats([], 5, 5); assert(none.max === 0 && none.min === 0);
 }
+assert.deepStrictEqual([60, 75, 90, 120, 144, 165].map(fastHold), [2, 2, 2, 3, 3, 4]);
+for (const gzip of [false, true]) for (const fast of [false, true]) { const m = parseMeta(buildMeta({ size: 5, rawSize: 9, crc: 1, gzip, fast, name: 'a.txt', type: '', w: 100, h: 200 })); assert(m.gzip === gzip && m.fast === fast && m.w === 100 && m.name === 'a.txt'); }
 console.log('ok');

@@ -4,38 +4,48 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Receive – Vision Wire</title>
+  <meta name="theme-color" content="#f4f6fc">
+  <script src="./js/theme.js"></script>
   <link rel="stylesheet" href="./css/style.css">
   <script type="module" src="./js/receiver.js"></script>
 </head>
-<body class="receiver">
-  <div id="view"><video id="video" playsinline muted autoplay></video><canvas id="overlay"></canvas></div>
-  <header class="top">
-    <a class="back" href="./index.html">Vision Wire</a>
-    <label>Camera <select id="quality">
-      <option value="1080p30">1080p</option><option value="1080p60">1080p, 60 fps</option><option value="4k30">4K</option><option value="720p30">720p (older phones)</option>
-    </select></label>
-    <button type="button" id="flip" class="plain" hidden>Next camera</button>
-  </header>
-  <section class="sheet" id="sheet">
-    <div id="live" hidden>
-      <p id="hint" role="status">Point the camera at the sender's screen</p>
-      <div class="meter"><i id="fill"></i></div>
-      <div class="nums"><b id="percent">0%</b><span id="speed"></span><span id="fname"></span></div>
-      <p id="best" class="best" hidden></p>
-      <label id="expo" hidden>Exposure <input type="range" id="exposure"></label>
-      <details><summary>Signal details</summary><pre id="detail"></pre></details>
-    </div>
-    <div id="intro">
-      <h1>Receive</h1>
-      <p>Hold this device so all four corner squares of the sender's screen are in view.</p>
-      <button type="button" id="start">Start camera</button>
+<body class="receiver" data-phase="intro">
+  <header class="site"><a class="brand" href="./index.html"><i class="mark" aria-hidden="true"></i>Vision Wire</a></header>
+  <div id="view"><video id="video" playsinline muted autoplay></video><canvas id="overlay"></canvas><div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+  <main class="sheet">
+    <section id="intro">
+      <h1>Receive a file</h1>
+      <p>Point this camera at the code on the other device. It then tells you which Speed to set there.</p>
+      <button type="button" id="start">Open camera</button>
       <p id="error" class="error" role="alert"></p>
-    </div>
-    <div id="result" hidden>
-      <h2 id="rname"></h2><p id="rinfo"></p>
-      <img id="rimg" alt="Received image" hidden><pre id="rtext" hidden></pre>
-      <div class="row"><a id="save" class="button">Save file</a><button type="button" id="copy" hidden>Copy text</button><button type="button" id="again" class="plain">Receive another</button></div>
-    </div>
-  </section>
+    </section>
+    <section id="live" hidden>
+      <div id="suggest" hidden>
+        <p class="lead">On the other device, set Speed to</p>
+        <div class="number"><output id="number"></output></div>
+        <p class="lead">then press Start sending.</p>
+        <p id="estimate"></p>
+      </div>
+      <div id="run" hidden>
+        <div class="meter" role="progressbar" aria-label="Received" aria-valuemin="0" aria-valuemax="100"><i id="fill"></i></div>
+        <div class="nums"><b id="percent">0%</b><span id="speed"></span></div>
+        <p id="fname"></p>
+        <p id="advice" class="advice" hidden></p>
+      </div>
+      <p id="hint" role="status"></p>
+      <details><summary>Camera settings</summary>
+        <label>Quality <select id="quality"><option value="1080p30">1080p</option><option value="1080p60">1080p at 60 fps</option><option value="4k30">4K, for new phones</option><option value="720p30">720p, for older phones</option></select></label>
+        <label id="expo" hidden>Brightness <input type="range" id="exposure"></label>
+        <button type="button" id="flip" class="secondary" hidden>Use another camera</button>
+        <pre id="detail"></pre>
+      </details>
+    </section>
+    <section id="result" hidden>
+      <svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14"/><path d="M18 33l10 10 19-21"/></svg>
+      <h1 id="rname"></h1><p id="rinfo"></p>
+      <img id="rimg" alt="Received picture" hidden><pre id="rtext" hidden></pre>
+      <div class="row"><a id="save" class="button">Save file</a><button type="button" id="copy" class="secondary" hidden>Copy text</button><button type="button" id="again" class="secondary">Receive another</button></div>
+    </section>
+  </main>
 </body>
 </html>

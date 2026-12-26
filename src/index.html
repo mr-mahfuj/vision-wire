@@ -3,18 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Send a file from a screen to a camera. No internet, cable or account.">
   <title>Vision Wire</title>
+  <meta name="theme-color" content="#f4f6fc">
+  <script src="./js/theme.js"></script>
   <link rel="stylesheet" href="./css/style.css">
+  <script type="module" src="./js/hero.js"></script>
 </head>
 <body class="home">
+  <header class="site"><a class="brand" href="./index.html"><i class="mark" aria-hidden="true"></i>Vision Wire</a></header>
   <main>
-    <h1>Vision Wire</h1>
-    <p>Send a file from one screen to another device's camera. No network, cable or pairing.</p>
-    <nav>
-      <a class="choice" href="sender.html"><b>Send</b><span>This device shows the code</span></a>
-      <a class="choice" href="receiver.html"><b>Receive</b><span>This device's camera reads it</span></a>
-    </nav>
-    <p class="quiet"><a href="./qr-generator/qr-gen.html">Plain QR generator</a></p>
+    <canvas id="hero" role="img" aria-label="A picture on a laptop turns into coloured squares that fly to a phone and form the picture again"></canvas>
+    <div class="intro">
+      <h1>Show a file to another device</h1>
+      <p>One screen flashes a colour code, the other device's camera reads it. It needs no cable, account or shared network.</p>
+      <nav aria-label="Start">
+        <a class="button big" href="sender.html">Send a file</a>
+        <a class="button big ink" href="receiver.html">Receive a file</a>
+      </nav>
+    </div>
   </main>
+  <footer><a href="./qr-generator/qr-gen.html">Make a plain QR code</a></footer>
 </body>
 </html>

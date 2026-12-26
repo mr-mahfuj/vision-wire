@@ -13,10 +13,15 @@ This starts an https server (phones only allow camera access over https) and pri
 open on the phone. The certificate is self-made, so the browser warns once. There are no
 dependencies and no build step. Hosting `src/` on any https static host, such as GitHub Pages, works too.
 
-1. Sender: open **Send**, choose a file, press **Full screen**, turn screen brightness up.
-2. Phone: open **Receive**, start the camera, hold it sideways so all four corner squares are in view.
-3. The sender starts on **Auto** and cycles through grids from coarse to fine. The receiver names the
-   fastest one for its camera; choose that grid on the sender. Nothing received so far is lost.
+1. Sender: open **Send a file** and choose one. A still code appears.
+2. Phone: open **Receive a file** and point the camera at that code. The phone shows a number: the Speed it can read.
+3. Sender: set **Speed** to that number and press **Start sending**. Keep the whole screen in the phone's view.
+
+Speed already has a sensible value, so step 3 also works without changing it. **Custom settings** on the sender
+sets the cell size, colours and frame rate by hand. Tapping the sending screen pauses it; you can change the
+Speed and start again, and nothing received so far is lost. If the Speed turns out wrong, the phone says so.
+
+The code flickers quickly while sending, which can affect people with photosensitive epilepsy.
 
 ## How it works
 
@@ -28,10 +33,13 @@ dependencies and no build step. Hosting `src/` on any https static host, such as
 | Tiles | 40×40 cells, each with its own packets and checksums | A photo that shows parts of two frames still yields packets from both |
 | Inner code | LDPC, rate 3/4, soft decisions, WebAssembly SIMD (JS fallback) | Repairs noisy cells |
 | Outer code | Fountain code, under 2% overhead above 20 KB | Any packets will do, in any order, from any grid. Missed frames are never resent |
+| Speed | One number for the cell size. Both devices derive the same list from the sender's screen size | Easy to read off one screen and set on the other |
+| Suggestion | The phone measures cell noise on the still code and predicts it for smaller cells | One look instead of trying every grid |
 | Pacing | 30 fps, every 8th frame held one refresh longer | Stops camera and screen locking in step on the change-over between frames |
 
-`src/js`: `protocol` (layout, packets) · `ldpc`, `fec` · `encoder`, `renderer`, `sender` ·
-`camera` (WebGL sampler), `locator`, `decoder`, `kernel` (WASM), `receiver` · `worker`.
+`src/js`: `settings` (Speed, suggestion) · `protocol` (layout, packets) · `ldpc`, `fec` · `encoder`, `renderer`, `sender` ·
+`camera` (WebGL sampler), `locator`, `decoder`, `kernel` (WASM), `receiver` · `worker` ·
+`theme`, `hero` (looks only).
 
 ## Results
 
@@ -49,6 +57,9 @@ frame, every file compared byte for byte (`bench/e2e.js`):
 | 480p, soft, noisy, distorted | 6×3 | 150 KB | 113 KB/s |
 | 4K, sharp | 24×13 | 2.4 MB | about 0.6 MB/s, limited by this laptop's CPU |
 
+The suggested Speed decoded every block on all seven simulated cameras tried (`bench/suggest.js`). It is
+deliberately careful: on some of them the next Speed up would have worked too.
+
 Colour against black and white at the same grid: three times the speed on every camera, as long as a cell
 covers about 2.5 camera pixels or more. Below that, choose a coarser grid or black and white.
 
@@ -59,6 +70,7 @@ Not tested yet: real phones, Safari, Firefox. The receiver needs WebGL 2.
 ```bash
 npm test                                   # codec self-tests, 2 s
 node bench/e2e.js '1080p good' 3 1300 42   # real pages in Chrome with a simulated camera feed, ~1 min
+node bench/suggest.js                      # is the suggested Speed right? 7 cameras, ~1 min
 node bench/sweep.js density                # grid sizes x cameras, ~1.5 min
 node bench/seam.js                         # sender pacing, ~1 min
 ```

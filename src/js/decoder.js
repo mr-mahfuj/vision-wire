@@ -74,7 +74,7 @@ export class TileDecoder {
     usable.forEach((t, n) => { if (n % step === 0) this.learnKnown(cells, t, planes); });
     const nth = Math.max(1, Math.floor(usable.length / 24)); usable.forEach((t, n) => { t.keep = n % nth === 0; });
     this.fit();
-    const packets = [], stats = { iters: 0, tried: 0, good: 0, total: tiles.length * planes };
+    const packets = [], stats = { iters: 0, tried: 0, good: 0, total: tiles.length * planes, noise: 0, clean: 0 };
     let good = 0; for (const t of usable) good += this.tile(cells, t, planes, packets, stats);
     // decision feedback: decoded tiles are thousands of extra known cells; retry failures with them
     if (this.adapt && good >= 3) {
@@ -85,7 +85,7 @@ export class TileDecoder {
         for (const t of usable) if (t.done !== (1 << planes) - 1) this.tile(cells, t, planes, packets, stats);
       }
     }
-    stats.good = packets.length;
+    stats.good = packets.length; stats.noise = stats.clean ? stats.noise / stats.clean : 1; // cell noise, 0 = perfect
     return { packets, stats };
   }
   learnKnown(cells, t, planes) {
@@ -152,12 +152,12 @@ export class TileDecoder {
     const one = kn ? 512 : 1, gain = (kn ? 2.5 : 6) / one, lim = kn ? 31 : 127, floor = 0.004 * one * one;
     // reliability in 8x8 cell patches: glare or a rolling-shutter seam only costs its own patch
     const rel = (this.rel ??= new Int32Array(75));
-    let sum = 0;
+    let sum = 0, noise = 0;
     for (let p = 0; p < planes; p++) for (let g = 0; g < 25; g++) {
       let at = p * 1600 + ((g / 5) | 0) * 8 * T + (g % 5) * 8, a = 0, s = 0;
       for (let y = 0; y < 8; y++, at += T - 8) for (let x = 0; x < 8; x++, at++) { const v = out[at]; a += v < 0 ? -v : v; s += v * v; }
       a /= 64; const r = (a * one) / Math.max(floor, s / 64 - a * a);
-      rel[p * 25 + g] = r * gain * 4096; sum += Math.min(r, 20);
+      rel[p * 25 + g] = r * gain * 4096; sum += Math.min(r, 20); noise += (s / 64 - a * a) / (a * a);
     }
     if (sum / (25 * planes) < 2.2) return 0; // hopeless, do not waste time on it
     const llr = (this.llr ??= new Int8Array(N_CODE)), map = planes === 1 ? MAP1 : MAP3; let good = 0;
@@ -180,6 +180,7 @@ export class TileDecoder {
       for (let i = 0; i < N_CODE; i++) t.bits[p * N_CODE + i] = (L[i] < 0 ? 1 : 0) ^ scrambleBit(p, i);
       if (t.done === (1 << planes) - 1) t.truth = t.bits;
     }
+    if (good === planes) { stats.noise += noise / (25 * planes); stats.clean++; }
     return good;
   }
 }

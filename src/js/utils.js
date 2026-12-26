@@ -62,3 +62,8 @@ export function solve(A, B, n, m) {
   }
   return true;
 }
+export function formatTime(s) {
+  if (s < 1.5) return 'a second';
+  if (s < 90) return `${Math.round(s)} seconds`;
+  const m = Math.round(s / 60); return m < 90 ? `${m} minutes` : `${(m / 60).toFixed(1)} hours`;
+}

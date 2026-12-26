@@ -4,31 +4,48 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Send – Vision Wire</title>
+  <meta name="theme-color" content="#f4f6fc">
+  <script src="./js/theme.js"></script>
   <link rel="stylesheet" href="./css/style.css">
   <script type="module" src="./js/sender.js"></script>
 </head>
-<body class="sender">
-  <main id="pick">
-    <a class="back" href="./index.html">Vision Wire</a>
-    <h1>Send</h1>
+<body class="sender" data-view="pick">
+  <header class="site"><a class="brand" href="./index.html"><i class="mark" aria-hidden="true"></i>Vision Wire</a></header>
+
+  <main id="pick" class="narrow">
+    <h1>What do you want to send?</h1>
     <label id="drop" class="drop"><input type="file" id="file"><b>Choose a file</b><span>or drop it here</span></label>
     <form id="textForm">
-      <label for="text">Or send text</label>
-      <textarea id="text" rows="4" placeholder="Paste a link or a note"></textarea>
-      <button type="submit">Send text</button>
+      <label for="text">Or send some text</label>
+      <textarea id="text" rows="3" placeholder="Paste a link or a note"></textarea>
+      <button type="submit" class="secondary">Send text</button>
     </form>
     <p id="pickError" class="error" role="alert"></p>
   </main>
-  <section id="stage" hidden>
-    <canvas id="screen" aria-label="Moving code for the receiving camera"></canvas>
-    <div class="bar" id="bar">
-      <div class="bar-file"><b id="name"></b><span id="rate"></span></div>
-      <label>Grid <select id="level"></select></label>
-      <label>Colour <select id="mod"><option value="1">Colour</option><option value="0">Black &amp; white</option></select></label>
-      <label>Frames/s <select id="fps"><option>15</option><option selected>30</option><option>60</option></select></label>
-      <button type="button" id="full">Full screen</button>
-      <button type="button" id="stop" class="plain">Stop</button>
+
+  <main id="setup" hidden>
+    <div id="code"><canvas id="screen" aria-label="Code for the receiving camera"></canvas><p id="toast" role="status">Tap to pause or change Speed</p></div>
+    <div class="panel">
+      <div class="file"><div><b id="name"></b><span id="size"></span></div><button type="button" id="change" class="quiet">Change</button></div>
+      <ol class="steps">
+        <li><h2>Point the other device at this code</h2><p>Open Vision Wire there and choose Receive.</p></li>
+        <li class="step-speed">
+          <h2>Set the Speed it shows</h2>
+          <div class="stepper" role="group" aria-label="Speed">
+            <button type="button" id="slower" aria-label="Slower">−</button><output id="speed">4</output><button type="button" id="faster" aria-label="Faster">+</button>
+          </div>
+          <p id="rate"></p>
+        </li>
+        <li class="step-start"><h2>Start, and keep the whole screen in view</h2><button type="button" id="start">Start sending</button></li>
+      </ol>
+      <p class="note">The code flickers quickly while sending. Look away if flashing light affects you.</p>
+      <details id="customise"><summary>Custom settings</summary>
+        <p>For experimenting. Speed sets these for you.</p>
+        <label>Cell size, in pixels <input id="cell" type="number" inputmode="numeric" min="2" max="60"></label>
+        <label>Colours <select id="mod"><option value="1">8 colours</option><option value="0">Black and white</option></select></label>
+        <label>Pictures per second <select id="fps"><option>15</option><option selected>30</option><option>60</option></select></label>
+      </details>
     </div>
-  </section>
+  </main>
 </body>
 </html>

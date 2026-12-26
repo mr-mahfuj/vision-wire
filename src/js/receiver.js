@@ -11,7 +11,7 @@ const spawn = (job) => { const w = new Worker(new URL('./worker.js', import.meta
 let cam = null, stopFrames = null, sampler, locator, workers = [], assembler, devices = [], devIndex = -1, wake;
 let S = null; // statistics of the running transfer
 const freshStats = () => ({ t0: 0, rate: 0, recent: [], seen: 0, used: 0, good: 0, total: 0, ms: 0, locMs: 0, model: null, state: 'searching', info: {}, key: '', progress: 0, meta: null, lastLock: 0,
-  phase: 'find', setupFrames: 0, blurs: [], blur: undefined, levels: [], pick: null, noise: 0, cell: 0, advice: '', adviceAt: 0, runFrames: 0 });
+  phase: 'find', setupFrames: 0, blurs: [], blur: undefined, levels: [], pick: null, noise: 0, cell: 0, advice: '', adviceAt: 0, runFrames: 0, tooFast: 99 });
 
 /** Called on page load already, so that the first camera frames do not wait for compilation. */
 function startWorkers() {
@@ -79,14 +79,14 @@ function judgeCamera(noise) {
   s.levels = speedLevels(s.meta.w, s.meta.h); if (!s.levels.length) return;
   s.blur = s.blurs.sort((a, b) => a - b)[5]; s.pick = suggestLevel(s.levels, bestScale(), s.blur); navigator.vibrate?.(40);
 }
-/** During the transfer the real picture is known, so correct the first guess, at most once every few seconds. */
+/** During the transfer the real picture is known, so correct the first guess, at most once every few seconds.
+ *  Blur is only judged on the still code: moving frames that catch a screen change look blurred too. */
 function adviseWhileRunning(tx, ty) {
   const s = S, now = performance.now(); if (s.runFrames < 45 || now - s.adviceAt < 4000 || !s.meta?.w) return;
   s.adviceAt = now; s.levels = speedLevels(s.meta.w, s.meta.h); if (!s.levels.length) return;
   const cur = levelOf(s.levels, tx, ty), share = s.good / s.total, scale = s.cell / cur.cellPx, left = ((1 - s.progress) * s.meta.wire) / Math.max(1, s.rate); let to = null;
-  if (share > 0.6 && s.noise < 0.3) s.blur = blurFrom(s.noise, s.cell);
-  if (share < 0.3) { if (scale > 0.8 * bestScale()) to = s.levels[Math.max(0, cur.speed - 2)]; } // too fine although the screen fills the picture
-  else if (share > 0.7 && left > 12) { const p = suggestLevel(s.levels, scale, s.blur); if (p.speed > cur.speed) to = s.levels[cur.speed]; }
+  if (share < 0.3) { if (scale > 0.8 * bestScale()) { to = s.levels[Math.max(1, Math.min(cur.speed - 1, s.pick?.speed ?? 99)) - 1]; s.tooFast = Math.min(s.tooFast, cur.speed); } } // too fine although the screen fills the picture
+  else if (share > 0.7 && left > 12) { const p = suggestLevel(s.levels, scale, s.blur); if (p.speed > cur.speed && cur.speed + 1 < s.tooFast) to = s.levels[cur.speed]; }
   s.advice = !to || to.speed === cur.speed ? '' : `${to.speed > cur.speed ? 'This camera can go faster.' : 'This is too fast for the camera.'} Tap the other screen, set Speed to ${to.speed} and start again. Nothing received is lost.`;
 }
 function onAssembled(d) {

@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { FountainEncoder, FountainDecoder, PAYLOAD, innerCode } from '../src/js/fec.js';
 import { rng, crc32 } from '../src/js/utils.js';
 import { buildMeta, parseMeta, headerBits, parseHeader, buildInfo, parseInfo, encodeCodeword } from '../src/js/protocol.js';
+import { speedLevels, defaultSpeed } from '../src/js/settings.js';
 const r = rng(3);
 const make = (n) => Uint8Array.from({ length: n }, () => r());
 for (const size of [1, 100, 1000, 20000, 200000, 1e6, 5e6]) {
@@ -25,5 +26,10 @@ const code = innerCode();
 for (let t = 0; t < 50; t++) { // packed and plain encoder agree, and the result is a valid codeword
   const inf = make(144), w = encodeCodeword(inf), bits = new Uint8Array(1536); for (let i = 0; i < 1152; i++) bits[i] = (inf[i >> 3] >> (i & 7)) & 1;
   code.encode(bits); assert(bits.every((b, i) => b === ((w[i >> 5] >>> (i & 31)) & 1))); assert.equal(code.decode(Int8Array.from(bits, (b) => (b ? -30 : 30))), 0);
+}
+for (const [w, h, name] of [[1920, 1080, 'laptop'], [1366, 768, 'small laptop'], [3840, 2160, '4K monitor'], [1080, 2340, 'phone'], [720, 1500, 'cheap phone'], [1536, 2048, 'tablet']]) {
+  const l = speedLevels(w, h); assert(l.length >= 4 && l.length <= 10, `${name}: ${l.length} speeds`);
+  l.forEach((x, i) => assert(x.speed === i + 1 && x.tx * x.cellPx * 40 <= w && x.ty * x.cellPx * 40 <= h));
+  console.log(name, l.map((x) => `${x.speed}:${x.tx}x${x.ty}`).join(' '), '| default', defaultSpeed(l, w, h));
 }
 console.log('ok');

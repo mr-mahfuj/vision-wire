@@ -16,18 +16,13 @@ export class Renderer {
       this.onresize?.();
     }).observe(canvas);
   }
-  /** All usable cell sizes for this screen, coarsest first. */
-  levels() {
-    const out = [];
-    for (let c = 40; c >= 2; c--) {
-      const g = gridFor(this.w, this.h, c); if (g.tx < 3 || g.ty < 2 || g.tx * g.ty < 8 || g.tx * g.ty > 420) continue;
-      if (out.length && out[out.length - 1].tx === g.tx && out[out.length - 1].ty === g.ty) continue; // same grid, larger cells win
-      out.push(g);
-    }
-    return out;
-  }
-  setLevel(level) { // { tx, ty, cellPx, mod }
-    if (this.level && ['tx', 'ty', 'cellPx', 'mod'].every((k) => this.level[k] === level[k])) return;
+  /** setting: { cellPx, mod }. The grid follows from the space there is. */
+  set(setting) {
+    this.setting = setting; if (!this.w) return;
+    let { cellPx } = setting, g = gridFor(this.w, this.h, cellPx);
+    while ((g.tx < 2 || g.ty < 2 || g.tx * g.ty < 8) && cellPx > 1) g = gridFor(this.w, this.h, --cellPx);
+    const level = { ...g, mod: setting.mod };
+    if (this.level && ['tx', 'ty', 'cellPx', 'mod'].every((k) => this.level[k] === level[k])) { this.dirty = true; return; }
     this.level = level; this.tag++; this.queue = []; this.asked = 0; this.dirty = true; this.fill();
   }
   fill() { while (this.queue.length + this.asked < 5) { this.asked++; this.worker.postMessage({ tx: this.level.tx, ty: this.level.ty, mod: this.level.mod, tag: this.tag }); } }

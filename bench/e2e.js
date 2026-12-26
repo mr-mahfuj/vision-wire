@@ -47,9 +47,9 @@ await sleep(700); while (await tx.ev('document.readyState') !== 'complete') awai
 const root = (await tx.cmd('DOM.getDocument')).result.root.nodeId, node = (await tx.cmd('DOM.querySelector', { nodeId: root, selector: '#file' })).result.nodeId;
 await tx.cmd('DOM.setFileInputFiles', { nodeId: node, files: [path.join(tmp, 'sample.bin')] });
 await sleep(1500); await tx.shot('sender.png');
-console.log('sender grids:', await tx.ev(`[...document.querySelectorAll('#level option')].map(o=>o.text).join(' ')`));
 await tx.ev(`document.getElementById('stage').classList.add('full')`); await sleep(500);
-const grid = await tx.ev(`(()=>{const l=visionWire.levels().reduce((a,b)=>Math.abs(b.cellPx-${+cell})<Math.abs(a.cellPx-${+cell})?b:a);const s=document.getElementById('level');s.value=l.tx+'×'+l.ty;s.dispatchEvent(new Event('change'));return JSON.stringify(l)+' '+document.getElementById('rate').textContent})()`);
+await tx.ev(`document.getElementById('customise').open=true;document.getElementById('cell').value=${+cell};document.getElementById('cell').dispatchEvent(new Event('change'))`);
+const grid = await tx.ev(`JSON.stringify(visionWire.level)+' '+document.getElementById('rate').textContent`);
 console.log('sender level', grid); await sleep(500); console.log('sender draws', (await tx.ev(`(async()=>{const a=visionWire.shown,t=performance.now();await new Promise(r=>setTimeout(r,2000));return (visionWire.shown-a)*1000/(performance.now()-t)})()`)).toFixed(1), 'frames/s'); await tx.shot('sender-full.png'); await tx.ev('visionWire.stop()');
 for (let i = 0; i < count; i++) {
   const b64 = await tx.ev(`(async()=>{const r=visionWire;while(!r.queue.length)await new Promise(f=>setTimeout(f,5));r.show(r.queue.shift());r.fill();const c=r.canvas,d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let s='';for(let i=0;i<d.length;i+=32768)s+=String.fromCharCode.apply(null,d.subarray(i,i+32768));return btoa(s)})()`);

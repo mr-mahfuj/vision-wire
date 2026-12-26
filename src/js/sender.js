@@ -1,6 +1,7 @@
 import { Renderer } from './renderer.js';
-import { buildMeta, dataTiles, MODS } from './protocol.js';
-import { PAYLOAD } from './fec.js';
+import { buildMeta } from './protocol.js';
+import { gridFor } from './encoder.js';
+import { speedLevels, defaultSpeed, topRate } from './settings.js';
 import { crc32, formatBytes } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,20 +31,22 @@ async function send(file) {
   } catch (e) { $('pickError').textContent = e.message; }
 }
 
+let levels = [];
 function listLevels() {
-  const sel = $('level'), old = sel.value, all = renderer.levels();
-  sel.replaceChildren(...all.map((g) => new Option(`${g.tx}×${g.ty}`, `${g.tx}×${g.ty}`)));
-  if (!all.length) { $('rate').textContent = 'This window is too small. Enlarge it or go full screen.'; return; }
-  // One steady default: cells of about 1/384 of the screen width, which most phone cameras resolve.
-  const usual = all.filter((g) => g.cellPx >= renderer.w / 384).pop() ?? all[0];
-  sel.value = [...sel.options].some((o) => o.value === old) ? old : `${usual.tx}×${usual.ty}`;
-  apply();
+  levels = speedLevels(renderer.w, renderer.h);
+  if (!levels.length) { $('rate').textContent = 'This window is too small. Enlarge it or go full screen.'; return; }
+  const old = +$('speed').value; $('speed').replaceChildren(...levels.map((l) => new Option(l.speed, l.speed)));
+  $('speed').value = levels.some((l) => l.speed === old) ? old : defaultSpeed(levels, renderer.w, renderer.h);
+  if ($('customise').open) apply(); else fromSpeed();
+}
+/** Speed fills in the custom fields, so opening them shows what the number stands for. */
+function fromSpeed() {
+  $('cell').value = levels[$('speed').value - 1].cellPx; $('mod').value = 1; $('fps').value = 30; apply();
 }
 function apply() {
-  const mod = +$('mod').value, v = $('level').value;
-  renderer.fps = +$('fps').value;
-  const g = renderer.levels().find((l) => `${l.tx}×${l.ty}` === v); renderer.setLevel({ ...g, mod });
-  $('rate').textContent = `Up to ${formatBytes(dataTiles(g.tx, g.ty) * MODS[mod].planes * PAYLOAD * renderer.fps)}/s · ${g.cellPx} px cells`;
+  const cellPx = Math.max(2, Math.min(60, Math.round(+$('cell').value) || 4)), mod = +$('mod').value, g = gridFor(renderer.w, renderer.h, cellPx);
+  renderer.fps = +$('fps').value; renderer.set({ cellPx, mod });
+  $('rate').textContent = `${renderer.level.tx}×${renderer.level.ty} tiles, up to ${formatBytes(topRate(g, mod, renderer.fps))}/s`;
 }
 function stop() {
   renderer?.stop(); worker?.terminate(); worker = null; wake?.release?.(); wake = null;
@@ -52,7 +55,8 @@ function stop() {
 
 $('file').onchange = (e) => e.target.files[0] && send(e.target.files[0]);
 $('textForm').onsubmit = (e) => { e.preventDefault(); const t = $('text').value; if (t) send(new File([t], 'message.txt', { type: 'text/plain' })); else $('pickError').textContent = 'Type some text first.'; };
-for (const id of ['level', 'mod', 'fps']) $(id).onchange = apply;
+$('speed').onchange = fromSpeed;
+for (const id of ['cell', 'mod', 'fps']) $(id).onchange = apply;
 $('stop').onclick = stop;
 $('full').onclick = () => { const s = $('stage'); if (s.requestFullscreen) s.requestFullscreen().catch(() => s.classList.add('full')); else s.classList.add('full'); }; // iPhone has no element fullscreen
 $('stage').addEventListener('click', (e) => { if (e.target.id !== 'screen') return; if (document.fullscreenElement) document.exitFullscreen(); else $('stage').classList.remove('full'); });

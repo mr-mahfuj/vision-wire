@@ -23,9 +23,12 @@
     <canvas id="screen" aria-label="Moving code for the receiving camera"></canvas>
     <div class="bar" id="bar">
       <div class="bar-file"><b id="name"></b><span id="rate"></span></div>
-      <label>Grid <select id="level"></select></label>
-      <label>Colour <select id="mod"><option value="1">Colour</option><option value="0">Black &amp; white</option></select></label>
-      <label>Frames/s <select id="fps"><option>15</option><option selected>30</option><option>60</option></select></label>
+      <label>Speed <select id="speed"></select></label>
+      <details id="customise"><summary>Customise</summary>
+        <label>Cell size <input id="cell" type="number" min="2" max="60"></label>
+        <label>Colours <select id="mod"><option value="1">8 colours</option><option value="0">Black &amp; white</option></select></label>
+        <label>Frames per second <select id="fps"><option>15</option><option selected>30</option><option>60</option></select></label>
+      </details>
       <button type="button" id="full">Full screen</button>
       <button type="button" id="stop" class="plain">Stop</button>
     </div>

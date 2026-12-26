@@ -3,24 +3,30 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QR Generator</title>
+    <title>QR code – Vision Wire</title>
+    <script src="../js/theme.js"></script>
+    <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-    <h1>Welcome to QR Generator.</h1>
-    <label for="url">Enter a URL or text to convert into a QR code</label>
+    <header class="site"><a class="brand" href="../index.html"><i class="mark" aria-hidden="true"></i>Vision Wire</a></header>
+    <main class="narrow">
+    <h1>Make a QR code</h1>
+    <label for="url">Link or text</label>
     <input
         type="text"
         name="url"
         id="url"
-        placeholder="Enter url for QR"
+        placeholder="https://"
     >
 
     <div id="qrcode" aria-label="Generated QR code preview"></div>
-    <br>
-    <button type="button" id="generateQR">Generate QR</button>
-    <button type="button" id="saveQR">Save QR</button>
-    <button type="button" id="regenerateQR">Regenerate</button>
+    <div class="row">
+    <button type="button" id="generateQR">Make QR code</button>
+    <button type="button" id="saveQR" class="secondary">Save picture</button>
+    <button type="button" id="regenerateQR" class="secondary">Make again</button>
+    </div>
+    </main>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="qr-generator.js"></script>

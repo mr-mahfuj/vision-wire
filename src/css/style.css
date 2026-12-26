@@ -52,7 +52,6 @@ body.receiver { display: flex; flex-direction: column; height: 100dvh; overflow:
 #hint { font-size: 1.1rem; font-weight: 600; margin-bottom: .6rem; min-height: 1.5em; }
 .meter { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; } .meter i { display: block; height: 100%; width: 0; background: var(--mint); }
 .nums { display: flex; gap: 1rem; align-items: baseline; margin: .4rem 0 .5rem; font-variant-numeric: tabular-nums; } .nums b { font-size: 1.4rem; } .nums span { color: var(--soft); } #fname { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.best { background: var(--panel); border-radius: 8px; padding: .5rem .75rem; margin-bottom: .5rem; }
 #expo { display: flex; gap: .75rem; align-items: center; color: var(--soft); min-height: 44px; } #expo input { flex: 1; accent-color: var(--mint); }
 details { color: var(--soft); font-size: .85rem; } summary { min-height: 32px; cursor: pointer; } pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0; }
 .row { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }

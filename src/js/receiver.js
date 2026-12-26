@@ -29,7 +29,7 @@ async function start() {
     if (ec) { ex.min = ec.min; ex.max = ec.max; ex.step = ec.step || 0.1; ex.value = cam.track.getSettings().exposureCompensation ?? 0; }
     startWorkers();
     locator = new Locator(); S = freshStats(); assembler.postMessage({ clear: true });
-    $('intro').hidden = $('result').hidden = true; $('live').hidden = false; $('best').hidden = true;
+    $('intro').hidden = $('result').hidden = true; $('live').hidden = false;
     stopFrames = eachFrame(video, onFrame); paint();
     wake = await navigator.wakeLock?.request('screen').catch(() => null);
   } catch (e) { fail(e); }
@@ -90,7 +90,6 @@ function paint() {
     $('speed').textContent = span ? `${formatBytes((fresh.reduce((a, r) => a + r[1], 0) * PAYLOAD * 1000) / span)}/s` : '';
     $('fname').textContent = S.meta ? `${S.meta.name}, ${formatBytes(S.meta.size)}` : '';
     const ls = [...S.levels].filter(([, l]) => l.t > 500).map(([k, l]) => [k, (l.n * PAYLOAD * 1000) / l.t]).sort((a, b) => b[1] - a[1]);
-    $('best').hidden = S.levels.size < 3 || ls.length < 3; if (ls[0]) $('best').textContent = `Fastest grid for this camera: ${ls[0][0]} (${formatBytes(ls[0][1])}/s). Choose it on the sender.`;
     if (S.model) $('detail').textContent = `camera ${video.videoWidth}×${video.videoHeight} at ${Math.round(cam?.track.getSettings().frameRate || 0)} fps, ${S.used}/${S.seen} frames used\ngrid ${S.key || '–'}, ${Math.round(S.good)}/${S.total} codewords per frame\nlocate ${S.locMs.toFixed(0)} ms, decode ${S.ms.toFixed(0)} ms on ${NW} workers\n${ls.map(([k, r]) => `${k}: ${formatBytes(r)}/s`).join('\n')}`;
   }
   const W = video.videoWidth, H = video.videoHeight, g = overlay.getContext('2d');

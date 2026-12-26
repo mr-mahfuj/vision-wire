@@ -15,8 +15,8 @@ dependencies and no build step. Hosting `src/` on any https static host, such as
 
 1. Sender: open **Send**, choose a file, press **Full screen**, turn screen brightness up.
 2. Phone: open **Receive**, start the camera, hold it sideways so all four corner squares are in view.
-3. The sender starts on **Auto** and cycles through grids from coarse to fine. The receiver names the
-   fastest one for its camera; choose that grid on the sender. Nothing received so far is lost.
+3. The sender starts with a grid that suits most cameras. You can change it at any time; nothing
+   received so far is lost.
 
 ## How it works
 

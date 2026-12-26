@@ -4,12 +4,7 @@ import { PAYLOAD } from './fec.js';
 import { crc32, formatBytes } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
-let worker, renderer, sweep = 0, sweepTimer, wake;
-const ladder = () => { // at most five clearly different densities, coarse to fine
-  const all = renderer.levels().filter((g) => g.cellPx <= 12 || g === renderer.levels()[0]);
-  if (all.length <= 5) return all;
-  return [0, 1, 2, 3, 4].map((i) => all[Math.round((i * (all.length - 1)) / 4)]);
-};
+let worker, renderer, wake;
 
 async function send(file) {
   $('pickError').textContent = '';
@@ -37,25 +32,21 @@ async function send(file) {
 
 function listLevels() {
   const sel = $('level'), old = sel.value, all = renderer.levels();
-  sel.replaceChildren(new Option('Auto (try all)', 'auto'), ...all.map((g) => new Option(`${g.tx}×${g.ty}`, `${g.tx}×${g.ty}`)));
+  sel.replaceChildren(...all.map((g) => new Option(`${g.tx}×${g.ty}`, `${g.tx}×${g.ty}`)));
   if (!all.length) { $('rate').textContent = 'This window is too small. Enlarge it or go full screen.'; return; }
-  sel.value = [...sel.options].some((o) => o.value === old) ? old : 'auto';
+  // One steady default: cells of about 1/384 of the screen width, which most phone cameras resolve.
+  const usual = all.filter((g) => g.cellPx >= renderer.w / 384).pop() ?? all[0];
+  sel.value = [...sel.options].some((o) => o.value === old) ? old : `${usual.tx}×${usual.ty}`;
   apply();
 }
 function apply() {
-  clearInterval(sweepTimer); const mod = +$('mod').value, v = $('level').value;
+  const mod = +$('mod').value, v = $('level').value;
   renderer.fps = +$('fps').value;
-  if (v === 'auto') {
-    const steps = ladder(), next = () => renderer.setLevel({ ...steps[sweep++ % steps.length], mod });
-    next(); sweepTimer = setInterval(next, 1500);
-    $('rate').textContent = 'Trying every grid. Pick the one the receiver recommends.';
-  } else {
-    const g = renderer.levels().find((l) => `${l.tx}×${l.ty}` === v); renderer.setLevel({ ...g, mod });
-    $('rate').textContent = `Up to ${formatBytes(dataTiles(g.tx, g.ty) * MODS[mod].planes * PAYLOAD * renderer.fps)}/s · ${g.cellPx} px cells`;
-  }
+  const g = renderer.levels().find((l) => `${l.tx}×${l.ty}` === v); renderer.setLevel({ ...g, mod });
+  $('rate').textContent = `Up to ${formatBytes(dataTiles(g.tx, g.ty) * MODS[mod].planes * PAYLOAD * renderer.fps)}/s · ${g.cellPx} px cells`;
 }
 function stop() {
-  clearInterval(sweepTimer); renderer?.stop(); worker?.terminate(); worker = null; wake?.release?.(); wake = null;
+  renderer?.stop(); worker?.terminate(); worker = null; wake?.release?.(); wake = null;
   if (document.fullscreenElement) document.exitFullscreen(); $('stage').classList.remove('full'); $('stage').hidden = true; $('pick').hidden = false; $('file').value = '';
 }
 

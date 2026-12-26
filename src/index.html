@@ -1,26 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vision wire</title>
-    <link rel="stylesheet" href="./css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vision Wire</title>
+  <link rel="stylesheet" href="./css/style.css">
 </head>
-<body>
-    <nav class="navbar">
-        This is a navbar
+<body class="home">
+  <main>
+    <h1>Vision Wire</h1>
+    <p>Send a file from one screen to another device's camera. No network, cable or pairing.</p>
+    <nav>
+      <a class="choice" href="sender.html"><b>Send</b><span>This device shows the code</span></a>
+      <a class="choice" href="receiver.html"><b>Receive</b><span>This device's camera reads it</span></a>
     </nav>
-    <div class="container">
-        <div class="screen-link">
-            <a href="sender.html"><button type="button" >Send</button></a>
-        </div>
-        <div class="screen-link">
-            <a href="receiver.html"><button type="button" >Receive</button></a>
-        </div>
-        <div class="qr-generator-page screen-link">
-            <a href="./qr-generator/qr-gen.html"><button type="button" >Qr Generator</button></a>
-        </div>
-
-    </div>
+    <p class="quiet"><a href="./qr-generator/qr-gen.html">Plain QR generator</a></p>
+  </main>
 </body>
 </html>

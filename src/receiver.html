@@ -1,14 +1,41 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vision wire</title>
-    <link rel="stylesheet" href="./css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Receive – Vision Wire</title>
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="module" src="./js/receiver.js"></script>
 </head>
-<body>
-    <div class="receiver">
-        Hello receiver here.
+<body class="receiver">
+  <div id="view"><video id="video" playsinline muted autoplay></video><canvas id="overlay"></canvas></div>
+  <header class="top">
+    <a class="back" href="./index.html">Vision Wire</a>
+    <label>Camera <select id="quality">
+      <option value="1080p30">1080p</option><option value="1080p60">1080p, 60 fps</option><option value="4k30">4K</option><option value="720p30">720p (older phones)</option>
+    </select></label>
+    <button type="button" id="flip" class="plain" hidden>Next camera</button>
+  </header>
+  <section class="sheet" id="sheet">
+    <div id="live" hidden>
+      <p id="hint" role="status">Point the camera at the sender's screen</p>
+      <div class="meter"><i id="fill"></i></div>
+      <div class="nums"><b id="percent">0%</b><span id="speed"></span><span id="fname"></span></div>
+      <p id="best" class="best" hidden></p>
+      <label id="expo" hidden>Exposure <input type="range" id="exposure"></label>
+      <details><summary>Signal details</summary><pre id="detail"></pre></details>
     </div>
+    <div id="intro">
+      <h1>Receive</h1>
+      <p>Hold this device so all four corner squares of the sender's screen are in view.</p>
+      <button type="button" id="start">Start camera</button>
+      <p id="error" class="error" role="alert"></p>
+    </div>
+    <div id="result" hidden>
+      <h2 id="rname"></h2><p id="rinfo"></p>
+      <img id="rimg" alt="Received image" hidden><pre id="rtext" hidden></pre>
+      <div class="row"><a id="save" class="button">Save file</a><button type="button" id="copy" hidden>Copy text</button><button type="button" id="again" class="plain">Receive another</button></div>
+    </div>
+  </section>
 </body>
 </html>

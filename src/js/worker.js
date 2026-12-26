@@ -5,14 +5,43 @@
 import { FrameEncoder } from './encoder.js';
 import { TileDecoder } from './decoder.js';
 import { FountainDecoder, PAYLOAD } from './fec.js';
-import { parseMeta, META_BASE, SETUP_ID } from './protocol.js';
+import { buildMeta, parseMeta, META_BASE, SETUP_ID } from './protocol.js';
 import { crc32 } from './utils.js';
 
 const REC = 8 + PAYLOAD; // id u32, session u32, payload
+/** Reads a file piece by piece. onPart gets the share done, 0 to 1. */
+async function readFile(file, onPart) {
+  const out = new Uint8Array(file.size); let at = 0;
+  for (const r = file.stream().getReader(); ;) {
+    const { done, value } = await r.read(); if (done) break;
+    if (at + value.length > out.length) throw new Error('The file changed while it was read. Choose it again.');
+    out.set(value, at); at += value.length; onPart(at / out.length);
+  }
+  if (at !== out.length) throw new Error('The file could not be read completely. Choose it again.');
+  return out;
+}
+async function gzip(bytes, onPart = () => {}) {
+  const z = new CompressionStream('gzip'), w = z.writable.getWriter(), result = new Response(z.readable).arrayBuffer();
+  for (let at = 0; at < bytes.length; at += 1 << 19) { await w.write(bytes.subarray(at, at + (1 << 19))); onPart(Math.min(1, (at + (1 << 19)) / bytes.length)); }
+  await w.close(); return new Uint8Array(await result);
+}
+/** Photos, videos and archives do not get smaller. Three samples tell, which saves many seconds on large files. */
+async function worthPacking(bytes) {
+  if (bytes.length < 200 || typeof CompressionStream === 'undefined') return false;
+  if (bytes.length < 2e6) return true;
+  const n = 1 << 17, parts = await Promise.all([0.1, 0.5, 0.9].map((f) => { const at = Math.floor(f * (bytes.length - n)); return gzip(bytes.subarray(at, at + n)); }));
+  return parts.reduce((a, p) => a + p.length, 0) < 0.95 * 3 * n;
+}
+
 const jobs = {
-  encode({ bytes, meta, session }) {
-    const enc = new FrameEncoder(bytes, meta, session);
-    postMessage({ ready: true });
+  async encode({ file, name, type, w, h }) {
+    let last = 0; const tell = (step, share) => { const now = performance.now(); if (now - last > 60 || share === 1) { last = now; postMessage({ step, share }); } };
+    let bytes = await readFile(file, (p) => tell('read', p)), packed = false; const rawSize = bytes.length;
+    if (await worthPacking(bytes)) { const z = await gzip(bytes, (p) => tell('pack', p)); if (z.length < 0.97 * bytes.length) { bytes = z; packed = true; } }
+    tell('finish', 1);
+    const about = { size: bytes.length, rawSize, crc: crc32(bytes), gzip: packed, name, type };
+    const enc = new FrameEncoder(bytes, buildMeta({ ...about, w, h }), (Math.random() * 65536) & 0xffff);
+    postMessage({ ready: true, about });
     return ({ tx, ty, mod, setup, tag, meta: changed }) => {
       if (changed) { enc.describe(changed); return; } // the sender's screen was turned
       const f = enc.next(tx, ty, mod, setup); postMessage({ ...f, tag }, [f.px.buffer]); };
@@ -45,7 +74,7 @@ const jobs = {
       if (session < 0) return;
       const name = meta && { name: meta.name, size: meta.rawSize, wire: meta.size, w: meta.w, h: meta.h };
       if (!fd?.complete) { postMessage({ session, meta: name, fresh, progress: fd ? fd.progress : 0, waiting: early.size }); return; }
-      let bytes = fd.result(); const m = meta; finished = session; reset(-1);
+      postMessage({ saving: true, fresh }); let bytes = fd.result(); const m = meta; finished = session; reset(-1);
       if (crc32(bytes) !== m.crc) { finished = -1; postMessage({ error: 'The file arrived damaged. Starting over.' }); return; }
       if (m.gzip) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
       else bytes = bytes.slice();
@@ -54,7 +83,7 @@ const jobs = {
   },
 };
 let handle = null;
-onmessage = ({ data }) => {
-  if (!handle) { handle = jobs[data.job](data); return; }
+onmessage = async ({ data }) => {
+  if (!handle) { try { handle = await jobs[data.job](data); } catch (e) { postMessage({ error: e.message || String(e) }); } return; }
   handle(data);
 };

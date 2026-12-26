@@ -1,3 +1,5 @@
-#url { width: 100%; min-height: 48px; padding: .5rem .75rem; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); }
+#qrForm { display: grid; gap: .7rem; } #qrForm label { font-weight: 700; }
+#url { width: 100%; min-height: 56px; padding: .5rem .9rem; border: 2px solid var(--line); border-radius: 14px; background: var(--surface); }
+#qrResult { display: grid; gap: 1rem; justify-items: center; } #qrResult button { width: 100%; }
 #qrcode { width: 288px; max-width: 100%; aspect-ratio: 1; padding: 16px; display: grid; place-items: center; border-radius: 18px; background: #fff; box-shadow: 0 0 0 2px var(--line); }
 #qrcode canvas, #qrcode img { max-width: 100%; max-height: 100%; }

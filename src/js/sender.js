@@ -2,7 +2,7 @@ import { Renderer } from './renderer.js';
 import { buildMeta } from './protocol.js';
 import { gridFor } from './encoder.js';
 import { speedLevels, defaultSpeed, topRate, FPS } from './settings.js';
-import { crc32, formatBytes, formatTime } from './utils.js';
+import { formatBytes, formatTime } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 let worker, renderer, wake, file, about; // about: what buildMeta needs
@@ -15,30 +15,34 @@ function stageSize() {
   return [w, h].map((v) => Math.min(65535, Math.round(v * (devicePixelRatio || 1))));
 }
 
-async function send(f) {
+/** The worker reads, packs and checks the file, which takes a while for large ones; this page shows how far it is. */
+function send(f) {
   $('pickError').textContent = '';
-  try {
-    const raw = new Uint8Array(await f.arrayBuffer());
-    if (!raw.length) throw new Error('That file is empty. Choose another one.');
-    if (raw.length > 500e6) throw new Error('That file is larger than 500 MB, the most a browser tab can handle here.');
-    let bytes = raw, gzip = false;
-    if (raw.length > 200 && typeof CompressionStream !== 'undefined') {
-      const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
-      if (z.length < raw.length * 0.97) { bytes = z; gzip = true; }
-    }
-    file = { size: raw.length, wire: bytes.length };
-    about = { size: bytes.length, rawSize: raw.length, crc: crc32(bytes), gzip, name: f.name || 'file', type: f.type };
-    worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-    worker.onerror = (e) => { leave(); $('pickError').textContent = `The encoder did not start (${e.message || 'unknown reason'}). Reload the page and try again.`; };
-    const canvas = $('screen').cloneNode(); $('screen').replaceWith(canvas); // a fresh canvas and observer for every file
-    $('name').textContent = about.name; $('size').textContent = formatBytes(raw.length);
-    view('setup'); renderer = window.visionWire = new Renderer(canvas, worker);
-    speed = 0; measure(); const meta = buildMeta({ ...about, w: screenSize[0], h: screenSize[1] });
-    renderer.onready = () => { renderer.isReady = true; draw(); renderer.start(); };
-    renderer.onresize = () => { if (renderer.isReady) draw(); };
-    worker.postMessage({ job: 'encode', bytes, meta, session: (crc32(meta) ^ (Math.random() * 65536)) & 0xffff });
-    keepAwake();
-  } catch (e) { $('pickError').textContent = e.message; }
+  if (!f.size) { problem('That file is empty. Choose another one.'); return; }
+  if (f.size > 500e6) { problem('That file is larger than 500 MB, the most a browser tab can handle here.'); return; }
+  $('prepName').textContent = `${f.name}, ${formatBytes(f.size)}`; progress('Reading the file', 0);
+  view('prep'); if (!history.state?.sending) history.pushState({ sending: true }, ''); // the phone's own Back button then leads back here
+  speed = 0; measure(true); keepAwake();
+  worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  worker.onerror = (e) => problem(`The file could not be prepared (${e.message || 'unknown reason'}). Reload the page and try again.`);
+  worker.onmessage = ({ data }) => {
+    if (data.error) problem(/memory|allocation/i.test(data.error) ? 'This device has too little memory for that file. Choose a smaller one.' : data.error);
+    else if (data.ready) ready(data.about);
+    else if (data.step === 'read') progress('Reading the file', data.share * 0.4);
+    else if (data.step === 'pack') progress('Making it smaller, so it sends faster', 0.4 + data.share * 0.5);
+    else progress('Almost ready', 0.95);
+  };
+  worker.postMessage({ job: 'encode', file: f, name: f.name || 'file', type: f.type, w: screenSize[0], h: screenSize[1] });
+}
+function progress(what, share) { if ($('prepStep').textContent !== what) $('prepStep').textContent = what; $('prepFill').style.transform = `scaleX(${share})`; $('prepFill').parentNode.setAttribute('aria-valuenow', Math.round(share * 100)); }
+function problem(message) { back(); $('pickError').textContent = message; }
+function ready(info) {
+  about = info; file = { size: info.rawSize, wire: info.size };
+  const canvas = $('screen').cloneNode(); $('screen').replaceWith(canvas); // a fresh canvas and observer for every file
+  $('name').textContent = about.name; $('size').textContent = formatBytes(about.rawSize); $('start').textContent = 'Start sending';
+  view('setup'); renderer = window.visionWire = new Renderer(canvas, worker); renderer.onresize = draw;
+  if (!measure()) describe(); worker.postMessage({ meta: buildMeta({ ...about, w: screenSize[0], h: screenSize[1] }) }); // the screen may have been turned meanwhile
+  renderer.start();
 }
 
 /** Speeds for this screen; keeps the chosen one when the screen is turned. */
@@ -56,29 +60,38 @@ function describe() {
   $('speed').textContent = custom ? 'Custom' : speed; $('speed').classList.toggle('custom', custom);
   if ($('speed').dataset.was !== $('speed').textContent) { $('speed').dataset.was = $('speed').textContent; $('speed').animate?.([{ transform: 'scale(.86)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,1.6,.4,1)' }); }
   $('slower').disabled = !custom && speed <= 1; $('faster').disabled = !custom && speed >= levels.length;
+  if (!file) return;
   $('rate').textContent = rate ? `Takes about ${formatTime(file.wire / rate)} if the camera keeps up.` : 'These cells are too large for this screen.';
 }
-function draw() { renderer.fps = +$('fps').value; renderer.set(document.body.dataset.view === 'live' ? chosen() : { setup: true }); }
+function draw() { if (!renderer) return; renderer.fps = +$('fps').value; renderer.set(document.body.dataset.view === 'live' ? chosen() : { setup: true }); }
 
-function view(name) { document.body.dataset.view = name; $('pick').hidden = name !== 'pick'; $('setup').hidden = name === 'pick'; }
+function view(name) {
+  document.body.dataset.view = name; $('pick').hidden = name !== 'pick'; $('prep').hidden = name !== 'prep'; $('setup').hidden = name !== 'setup' && name !== 'live'; scrollTo(0, 0);
+}
 function start() {
   view('live'); draw(); const c = $('code');
   (c.requestFullscreen ? c.requestFullscreen({ navigationUI: 'hide' }) : c.webkitRequestFullscreen ? Promise.resolve(c.webkitRequestFullscreen()) : Promise.resolve()).catch(() => {});
   $('toast').classList.remove('show'); void $('toast').offsetWidth; $('toast').classList.add('show');
 }
 /** Back to the setup code. The receiver keeps what it has, so Start simply carries on. */
-function pause() { if (document.body.dataset.view !== 'live') return; view('setup'); if (document.fullscreenElement) document.exitFullscreen(); draw(); }
-function leave() { renderer?.stop(); worker?.terminate(); worker = null; wake?.release?.(); wake = null; if (document.fullscreenElement) document.exitFullscreen(); view('pick'); $('file').value = ''; }
+function pause() { if (document.body.dataset.view !== 'live') return; view('setup'); if (document.fullscreenElement) document.exitFullscreen(); draw(); $('start').textContent = 'Continue sending'; }
+function leave() { renderer?.stop(); renderer = null; worker?.terminate(); worker = file = null; wake?.release?.(); wake = null; if (document.fullscreenElement) document.exitFullscreen(); view('pick'); $('file').value = $('photo').value = ''; }
+/** Every way back goes through the browser history, so the button on the page and the one on the phone do the same. */
+function back() { if (history.state?.sending) { leave(); history.back(); } else leave(); }
 async function keepAwake() { wake = await navigator.wakeLock?.request('screen').catch(() => null); }
 
-$('file').onchange = (e) => e.target.files[0] && send(e.target.files[0]);
+$('file').onchange = $('photo').onchange = (e) => e.target.files[0] && send(e.target.files[0]);
 $('textForm').onsubmit = (e) => { e.preventDefault(); const t = $('text').value; if (t) send(new File([t], 'message.txt', { type: 'text/plain' })); else $('pickError').textContent = 'Type or paste some text first.'; };
 $('slower').onclick = () => setSpeed(speed - ($('speed').classList.contains('custom') ? 0 : 1)); $('faster').onclick = () => setSpeed(speed + ($('speed').classList.contains('custom') ? 0 : 1));
 for (const id of ['cell', 'mod', 'fps']) $(id).onchange = describe;
-$('start').onclick = start; $('change').onclick = leave; $('code').onclick = pause;
+$('start').onclick = start; $('change').onclick = $('cancel').onclick = back;
+$('back').onclick = (e) => { if (document.body.dataset.view !== 'pick') { e.preventDefault(); back(); } };
+addEventListener('popstate', () => { if (document.body.dataset.view === 'live') { pause(); history.pushState({ sending: true }, ''); } else if (worker) leave(); });
+if (history.state?.sending) history.replaceState(null, ''); // reloaded: the file is gone
+$('code').onclick = pause;
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) pause(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') pause(); });
-addEventListener('resize', () => { if (worker && document.body.dataset.view === 'setup' && measure()) { worker.postMessage({ meta: buildMeta({ ...about, w: screenSize[0], h: screenSize[1] }) }); renderer.level = null; if (renderer.isReady) draw(); } });
+addEventListener('resize', () => { if (worker && document.body.dataset.view === 'setup' && measure()) { worker.postMessage({ meta: buildMeta({ ...about, w: screenSize[0], h: screenSize[1] }) }); renderer.level = null; draw(); } });
 const drop = $('drop');
 addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
 addEventListener('dragleave', () => drop.classList.remove('over'));
